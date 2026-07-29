@@ -1,0 +1,58 @@
+import type { SpotType, SpotVisibility, SurfSpot } from '../features/spots/types'
+import { API_BASE_URL } from './config'
+
+function isSpotType(value: unknown): value is SpotType {
+  return value === 'KNOWN' || value === 'USER_CREATED'
+}
+
+function isSpotVisibility(value: unknown): value is SpotVisibility {
+  return value === 'PUBLIC' || value === 'PRIVATE'
+}
+
+function isSurfSpot(value: unknown): value is SurfSpot {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+
+  return (
+    'id' in value &&
+    typeof value.id === 'number' &&
+    Number.isSafeInteger(value.id) &&
+    'slug' in value &&
+    typeof value.slug === 'string' &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'region' in value &&
+    typeof value.region === 'string' &&
+    'latitude' in value &&
+    typeof value.latitude === 'number' &&
+    Number.isFinite(value.latitude) &&
+    value.latitude >= -90 &&
+    value.latitude <= 90 &&
+    'longitude' in value &&
+    typeof value.longitude === 'number' &&
+    Number.isFinite(value.longitude) &&
+    value.longitude >= -180 &&
+    value.longitude <= 180 &&
+    'spotType' in value &&
+    isSpotType(value.spotType) &&
+    'visibility' in value &&
+    isSpotVisibility(value.visibility)
+  )
+}
+
+export async function getSpots(): Promise<SurfSpot[]> {
+  const response = await fetch(`${API_BASE_URL}/api/spots`)
+
+  if (!response.ok) {
+    throw new Error(`Spots request failed with status ${response.status}`)
+  }
+
+  const body: unknown = await response.json()
+
+  if (!Array.isArray(body) || !body.every(isSurfSpot)) {
+    throw new Error('Spots response did not match the expected shape')
+  }
+
+  return body
+}

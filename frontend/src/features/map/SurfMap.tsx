@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
-import type { SurfSpot } from '../spots/types'
+import type { SurfSpotWithConditions } from '../spots/types'
 import {
   DEMO_MAP_STYLE_URL,
   NEW_ZEALAND_MAP_VIEW,
@@ -12,10 +12,10 @@ import {
 maplibregl.setWorkerUrl(mapLibreWorkerUrl)
 
 interface SurfMapProps {
-  spots: readonly SurfSpot[]
-  selectedSpot: SurfSpot | null
+  spots: readonly SurfSpotWithConditions[]
+  selectedSpot: SurfSpotWithConditions | null
   sidebarOpen: boolean
-  onSelectSpot: (spot: SurfSpot) => void
+  onSelectSpot: (spot: SurfSpotWithConditions) => void
 }
 
 interface MarkerBinding {
@@ -26,9 +26,9 @@ interface MarkerBinding {
 
 function createSpotMarker(
   map: MapLibreMap,
-  spot: SurfSpot,
+  spot: SurfSpotWithConditions,
   isSelected: boolean,
-  onSelectSpot: (spot: SurfSpot) => void,
+  onSelectSpot: (spot: SurfSpotWithConditions) => void,
 ): MarkerBinding {
   const element = document.createElement('button')
   element.type = 'button'

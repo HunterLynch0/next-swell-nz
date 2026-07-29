@@ -1,8 +1,8 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 const STARRED_SPOTS_STORAGE_KEY = 'breakline-nz:starred-spots'
 
-function readStarredSpotIds(validSpotIds: ReadonlySet<string>): Set<string> {
+function readStarredSpotIds(validSpotIds: ReadonlySet<number>): Set<number> {
   try {
     const storedValue = localStorage.getItem(STARRED_SPOTS_STORAGE_KEY)
 
@@ -18,8 +18,10 @@ function readStarredSpotIds(validSpotIds: ReadonlySet<string>): Set<string> {
 
     return new Set(
       parsedValue.filter(
-        (value): value is string =>
-          typeof value === 'string' && validSpotIds.has(value),
+        (value): value is number =>
+          typeof value === 'number' &&
+          Number.isSafeInteger(value) &&
+          validSpotIds.has(value),
       ),
     )
   } catch {
@@ -27,7 +29,7 @@ function readStarredSpotIds(validSpotIds: ReadonlySet<string>): Set<string> {
   }
 }
 
-function persistStarredSpotIds(starredSpotIds: ReadonlySet<string>): void {
+function persistStarredSpotIds(starredSpotIds: ReadonlySet<number>): void {
   try {
     localStorage.setItem(
       STARRED_SPOTS_STORAGE_KEY,
@@ -38,12 +40,16 @@ function persistStarredSpotIds(starredSpotIds: ReadonlySet<string>): void {
   }
 }
 
-export function useStarredSpots(validSpotIds: ReadonlySet<string>) {
-  const [starredSpotIds, setStarredSpotIds] = useState<ReadonlySet<string>>(() =>
+export function useStarredSpots(validSpotIds: ReadonlySet<number>) {
+  const [starredSpotIds, setStarredSpotIds] = useState<ReadonlySet<number>>(() =>
     readStarredSpotIds(validSpotIds),
   )
 
-  const toggleStarredSpot = useCallback((spotId: string) => {
+  useEffect(() => {
+    setStarredSpotIds(readStarredSpotIds(validSpotIds))
+  }, [validSpotIds])
+
+  const toggleStarredSpot = useCallback((spotId: number) => {
     setStarredSpotIds((currentIds) => {
       const nextIds = new Set(currentIds)
 

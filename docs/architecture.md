@@ -1,83 +1,88 @@
 # Breakline NZ architecture
 
+## Spot source of truth
+
+PostgreSQL is the source of truth for known surf-spot identity and location:
+database ID, stable slug, name, region, latitude, longitude, spot type, and
+visibility. The frontend no longer contains primary identity or coordinate
+records.
+
+Flyway exclusively owns schema creation and evolution. Versioned SQL migrations
+create `surf_spot` and seed the ten prototype known spots. Hibernate runs with
+`ddl-auto=validate`, so entity mappings are checked against the migrated schema
+without Hibernate creating or altering database objects.
+
+The seed coordinates originated in the map prototype and must be verified
+against an authoritative source before production.
+
+## Backend entity-to-DTO flow
+
+The backend `spot` package separates persistence and HTTP concerns:
+
+1. `SurfSpotRepository` queries only `KNOWN` and `PUBLIC` rows and orders lists
+   by name.
+2. `SurfSpotService` owns the read-only transactional use cases and maps
+   entities to immutable `SurfSpotResponse` records.
+3. `SurfSpotController` exposes `GET /api/spots` and `GET /api/spots/{id}` and
+   delegates directly to the service.
+4. `SurfSpotExceptionHandler` turns missing public records into a consistent
+   404 response.
+
+JPA entities never cross the controller boundary. Enum values are persisted as
+strings so database records remain readable and stable if enum declaration
+order changes.
+
+Only public known spots are listed. A direct lookup also requires public
+visibility, preventing a private record from being exposed through the public
+endpoint.
+
+## Frontend TanStack Query flow
+
+The API base URL is centralized in `frontend/src/api/config.ts` and comes from
+`VITE_API_BASE_URL`, with a local `http://localhost:8080` fallback.
+
+`getSpots` uses the browser Fetch API and validates the unknown JSON response
+before returning typed `SurfSpot` values. `App` owns the `['spots']` TanStack
+Query and passes the resulting array to the existing UI boundaries:
+
+1. `Sidebar` searches and selects API spots.
+2. `SurfMap` creates markers from API longitude/latitude and preserves fly-to
+   behavior.
+3. `App` keeps selection by database ID.
+4. `useStarredSpots` persists valid database IDs in localStorage.
+5. Loading, retryable failure, and empty-response states are explicit.
+
+The health query remains independent, so the existing backend indicator keeps
+its loading/success/failure behavior.
+
+## Prototype forecast-data boundary
+
+Temporary rating, swell, wind, tide, and summary fields are intentionally not in
+the database. They live in
+`frontend/src/features/spots/prototypeConditions.ts`, keyed by the stable backend
+slug. API spots are enriched for display only after they are fetched.
+
+An API spot without configured prototype conditions receives a safe
+“not available” display instead of throwing. This makes the persistent spot
+catalog independently extensible while keeping demonstration forecast data
+clearly non-authoritative.
+
 ## Interactive map ownership and lifecycle
 
-`App` owns product-level UI state: the selected surf-spot ID, sidebar state, and
-starred IDs. `SurfMap` owns the MapLibre GL JS instance because it alone owns
-the map container DOM node.
+`App` owns product-level UI state: selected database spot ID, sidebar state, and
+starred IDs. `SurfMap` owns the MapLibre instance because it owns the map
+container DOM node.
 
-The map component creates one MapLibre `Map` in a React effect, adds navigation
-controls, registers style load/error listeners, and observes its container with
-`ResizeObserver`. Its cleanup disconnects the observer, removes event
-listeners, and removes the map. A ref guard plus complete cleanup prevents
-duplicate live instances when React StrictMode intentionally remounts effects
-during development.
+The map component creates one MapLibre map, adds navigation controls, listens
+for load/errors, observes container resizing, and cleans up observers, listeners,
+markers, and the map instance. API data changes replace accessible HTML markers
+without rebuilding the rest of the application. Longitude/latitude order and
+smooth selection movement remain unchanged.
 
-The demo style URL is isolated in `features/map/config.ts`. It is temporary and
-can be replaced without changing component lifecycle code.
+## Why mutations are deferred
 
-HTML markers currently have their own lifecycle inside `SurfMap`. Each marker
-has an accessible button element, a click listener, and an associated MapLibre
-`Marker`. Every listener and marker is removed when the marker effect reruns or
-the component unmounts.
-
-## Surf-spot data model
-
-`SurfSpot` is the single TypeScript interface for prototype spots. It includes:
-
-- stable ID, name, and region
-- latitude and longitude
-- temporary rating
-- temporary swell height, direction, and period
-- temporary wind and tide descriptions
-- temporary forecast summary
-
-The ten records in `features/spots/data.ts` are hardcoded prototype data. Their
-coordinates are initial seed coordinates and must be checked against an
-authoritative source before production use. Forecast values are demonstration
-content and must not be used for surf or safety decisions.
-
-## Selection flow
-
-`App` is the selection coordinator:
-
-1. A sidebar row or marker passes a typed `SurfSpot` to `App`.
-2. `App` stores its ID and derives the selected spot from the canonical data.
-3. `SurfMap` receives the selection and uses `flyTo` for a closer view.
-4. `Sidebar` receives the ID and highlights the corresponding row.
-5. `SpotDetails` receives the selected spot and displays its prototype data.
-
-Keeping the selection outside MapLibre means mobile/desktop panels and future
-backend data can share the same state without querying map internals.
-
-## Favourites persistence
-
-`useStarredSpots` owns a set of starred IDs and persists it as a JSON string in
-localStorage under `breakline-nz:starred-spots`. Initial parsing treats missing,
-malformed, non-array, non-string, and unknown IDs safely. Storage failures do
-not prevent in-memory starring during the current session.
-
-Both sidebar rows and the details panel call the same toggle function, so the
-Starred section updates immediately without global state.
-
-## Transition to backend spot data
-
-Hardcoded `SURF_SPOTS` should eventually be replaced by a typed backend endpoint
-accessed through the existing TanStack Query layer. The `SurfSpot` contract can
-become an API DTO mapping boundary, while `App`, `Sidebar`, `SpotDetails`, and
-`SurfMap` continue receiving typed spot arrays.
-
-The backend must continue to protect private or user-created spots. Public map
-data and private user data should not be combined into a publicly cacheable
-response.
-
-## Transition to GeoJSON and clustering
-
-Ten prototype points are practical as HTML markers. With a larger dataset,
-spots should be converted to a typed GeoJSON feature collection and registered
-as a MapLibre source. Symbol/circle layers and clustering should then replace
-individual marker DOM nodes.
-
-The current map boundary makes that migration local: the component can change
-its rendering mechanism while preserving the same `spots`, `selectedSpot`, and
-`onSelectSpot` interface.
+The public API intentionally has no POST, PATCH, or DELETE endpoints. Creating
+or editing spots requires authentication, ownership, and private-by-default
+rules. Adding mutations before those controls would risk publicly exposing
+user-created locations. These endpoints are deferred to a later authenticated
+milestone.

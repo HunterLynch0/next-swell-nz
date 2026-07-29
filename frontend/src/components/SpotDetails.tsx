@@ -1,8 +1,8 @@
-import type { SurfSpot } from '../features/spots/types'
+import type { SurfSpotWithConditions } from '../features/spots/types'
 import { StarButton } from './StarButton'
 
 interface SpotDetailsProps {
-  spot: SurfSpot
+  spot: SurfSpotWithConditions
   isStarred: boolean
   onClose: () => void
   onToggleStarred: () => void
@@ -91,6 +91,11 @@ export function SpotDetails({
           Prototype forecast
         </p>
         <p className="mt-2 text-sm leading-6 text-slate-200">{spot.forecastSummary}</p>
+        {!spot.hasPrototypeConditions && (
+          <p className="mt-2 text-xs leading-5 text-amber-200/80">
+            No prototype conditions are configured for this spot.
+          </p>
+        )}
         <p className="mt-2 text-xs leading-5 text-slate-500">
           Demonstration data only — not for surf or safety decisions.
         </p>

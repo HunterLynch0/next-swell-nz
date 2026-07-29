@@ -1,124 +1,136 @@
 # Breakline NZ
 
 Breakline NZ is a map-first New Zealand surf forecasting web application. The
-current interactive-map prototype combines a responsive React interface,
-MapLibre GL JS, ten known surf spots, local favourites, and the existing Spring
-Boot health API.
+current milestone stores public known-spot identity and location data in
+PostgreSQL, exposes it through Spring Boot, and loads it into the React/MapLibre
+interface with TanStack Query.
 
 ## Repository structure
 
-- `frontend/` — React, TypeScript, and Vite single-page application
+- `frontend/` — React, TypeScript, Vite, TanStack Query, and MapLibre
 - `backend/` — Spring Boot API built with Java 21 and Gradle
-- `docs/` — reserved for project documentation
+- `docs/` — architecture documentation
 
 ## Prerequisites
 
-- Node.js 20.19+ or 22.12+ (Vite 8 requirement)
+- Node.js 20.19+ or 22.12+
 - npm
 - Java 21
+- PostgreSQL
 
-The backend includes the Gradle wrapper, so a separate Gradle installation is
-not required.
+The Gradle wrapper is included.
 
-## Frontend setup
+## Environment
+
+Copy the safe example and replace the local database password:
+
+```sh
+cp .env.example .env
+```
+
+Required variables:
+
+```dotenv
+DB_URL=jdbc:postgresql://localhost:5432/breakline_nz
+DB_USERNAME=breakline
+DB_PASSWORD=replace-with-a-local-development-password
+VITE_API_BASE_URL=http://localhost:8080
+```
+
+`DB_*` variables are backend-only. Do not prefix database credentials with
+`VITE_`; Vite-prefixed values are exposed to browser code.
+
+## Create the local database
+
+The following example uses PostgreSQL command-line tools and a dedicated local
+role. Choose your own development password:
+
+```sh
+createuser --pwprompt breakline
+createdb --owner=breakline breakline_nz
+```
+
+The application role needs permission to create and alter objects in this
+database because Flyway owns schema migrations.
+
+## Start the backend
+
+Load the root `.env` into the shell, then start Spring Boot:
+
+```sh
+cd backend
+set -a
+source ../.env
+set +a
+./gradlew bootRun
+```
+
+On startup, Flyway applies pending versioned migrations in
+`backend/src/main/resources/db/migration`. `V1` creates `surf_spot`; `V2` seeds
+the ten public known spots. Hibernate uses `ddl-auto=validate`, so it verifies
+the migrated schema but never creates or modifies it.
+
+Inspect the API:
+
+```sh
+curl http://localhost:8080/api/health
+curl http://localhost:8080/api/spots
+curl http://localhost:8080/api/spots/1
+```
+
+Missing spot IDs return a small `SPOT_NOT_FOUND` JSON response with HTTP 404.
+
+## Start the frontend
+
+In a second shell:
 
 ```sh
 cd frontend
+set -a
+source ../.env
+set +a
 npm install
 npm run dev
 ```
 
-The frontend runs at <http://localhost:5173>. It requests backend health from
-`http://localhost:8080/api/health` and downloads its temporary demo map style
+The frontend runs at <http://localhost:5173>. `VITE_API_BASE_URL` defaults to
+`http://localhost:8080` when omitted. The temporary demo map style is downloaded
 from `https://demotiles.maplibre.org/style.json`.
 
-## Backend setup
+## Verification commands
 
-On macOS or Linux:
-
-```sh
-cd backend
-./gradlew bootRun
-```
-
-On Windows:
-
-```powershell
-cd backend
-.\gradlew.bat bootRun
-```
-
-The backend runs at <http://localhost:8080>. Its health endpoint returns:
-
-```json
-{
-  "status": "UP",
-  "application": "Breakline NZ"
-}
-```
-
-## Development commands
-
-Run these commands from `frontend/`:
-
-```sh
-npm run dev
-npm run build
-npm run lint
-npm run test
-npm run test:watch
-```
-
-Run these commands from `backend/`:
-
-```sh
-./gradlew bootRun
-./gradlew build
-./gradlew test
-```
-
-## Tests
-
-Frontend tests use Vitest, React Testing Library, jest-dom, and jsdom:
+Frontend:
 
 ```sh
 cd frontend
+npm run lint
 npm test
+npm run build
 ```
 
-Backend tests use JUnit 5 and Spring MockMvc:
+Backend tests mock the repository/controller boundaries and do not require a
+running PostgreSQL instance:
 
 ```sh
 cd backend
 ./gradlew test
+./gradlew build
 ```
 
-## Current milestone
+## Current milestone and limitations
 
-- Interactive MapLibre map centred on New Zealand
-- Navigation controls, loading/error states, and lifecycle cleanup
-- Ten accessible prototype surf-spot markers
-- Searchable, responsive spot sidebar with desktop collapse/mobile drawer
-- Selected spot fly-to behaviour and prototype forecast details
-- Starred spots persisted defensively in localStorage
-- TanStack Query and a typed browser Fetch API health request
-- Preserved backend connection loading, success, and failure states
-- Spring Boot health DTO and `GET /api/health`
-- Local CORS access for `http://localhost:5173`
-- Behavioural frontend tests that do not require WebGL or downloaded tiles
+- PostgreSQL is the source of truth for known-spot IDs, slugs, names, regions,
+  coordinates, type, and visibility.
+- Only public known spots are returned by `GET /api/spots`.
+- The API is read-only; POST, PATCH, and DELETE are deferred until
+  authentication and ownership rules exist.
+- Forecast ratings, swell, wind, tide, and summaries remain temporary frontend
+  demonstration data keyed by stable spot slug.
+- Prototype seed coordinates must be checked against an authoritative source
+  before production use.
+- The MapLibre demo tile service is not a production map provider.
+- Authentication, user-created spots, marine/tide APIs, AI, forecast
+  persistence, Docker, payments, and deployment are not included.
 
-The map currently uses MapLibre's public demonstration tile style. It is a
-development dependency, not a production map service. All forecast values are
-hardcoded demonstration data. Surf-spot coordinates are initial prototype seed
-coordinates and must be verified before production use.
-
-See [`docs/architecture.md`](docs/architecture.md) for map lifecycle, selection,
-favourites, and future data-source design.
-
-## Recommended next milestone
-
-Move public surf-spot records behind a small typed backend endpoint while
-keeping the current prototype forecasts deterministic and local. Validate the
-seed coordinates, define a production-ready map-style strategy, and preserve
-the frontend component boundaries. Real forecast providers, databases,
-authentication, and AI should remain separate later milestones.
+See [docs/architecture.md](docs/architecture.md) for the data flow and ownership
+boundaries.

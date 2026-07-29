@@ -1,24 +1,25 @@
 import { useMemo, useState } from 'react'
-import type { SurfSpot } from '../features/spots/types'
+import type { SurfSpotWithConditions } from '../features/spots/types'
 import { StarButton } from './StarButton'
 
 interface SidebarProps {
-  spots: readonly SurfSpot[]
-  selectedSpotId: string | null
-  starredSpotIds: ReadonlySet<string>
+  spots: readonly SurfSpotWithConditions[]
+  selectedSpotId: number | null
+  starredSpotIds: ReadonlySet<number>
+  knownSpotsEmptyMessage: string
   isOpen: boolean
-  onSelectSpot: (spot: SurfSpot) => void
-  onToggleStarred: (spotId: string) => void
+  onSelectSpot: (spot: SurfSpotWithConditions) => void
+  onToggleStarred: (spotId: number) => void
   onToggleOpen: () => void
 }
 
 interface SpotListProps {
-  spots: readonly SurfSpot[]
-  selectedSpotId: string | null
-  starredSpotIds: ReadonlySet<string>
+  spots: readonly SurfSpotWithConditions[]
+  selectedSpotId: number | null
+  starredSpotIds: ReadonlySet<number>
   emptyMessage?: string
-  onSelectSpot: (spot: SurfSpot) => void
-  onToggleStarred: (spotId: string) => void
+  onSelectSpot: (spot: SurfSpotWithConditions) => void
+  onToggleStarred: (spotId: number) => void
 }
 
 function SpotList({
@@ -83,6 +84,7 @@ export function Sidebar({
   spots,
   selectedSpotId,
   starredSpotIds,
+  knownSpotsEmptyMessage,
   isOpen,
   onSelectSpot,
   onToggleStarred,
@@ -238,7 +240,11 @@ export function Sidebar({
                 <span className="text-xs text-slate-600">{filteredSpots.length}</span>
               </div>
               <SpotList
-                emptyMessage="No spots match that search."
+                emptyMessage={
+                  normalizedSearch === ''
+                    ? knownSpotsEmptyMessage
+                    : 'No spots match that search.'
+                }
                 onSelectSpot={onSelectSpot}
                 onToggleStarred={onToggleStarred}
                 selectedSpotId={selectedSpotId}

@@ -1,17 +1,28 @@
-import type { SurfSpot } from './types'
+import type {
+  PrototypeSpotConditions,
+  SurfSpot,
+  SurfSpotWithConditions,
+} from './types'
+
+const FALLBACK_PROTOTYPE_CONDITIONS: PrototypeSpotConditions = {
+  rating: 0,
+  swellHeight: 'Not available',
+  swellDirection: 'Not available',
+  swellPeriod: 'Not available',
+  wind: 'Not available',
+  tide: 'Not available',
+  forecastSummary:
+    'Prototype forecast conditions are not available for this spot yet.',
+}
 
 /**
- * Initial prototype seed coordinates. These are suitable for demonstrating the
- * map experience but must be verified against authoritative location data
- * before production use.
+ * Temporary demonstration conditions keyed by the stable backend spot slug.
+ * These values are not persisted and are not suitable for surf or safety decisions.
  */
-export const SURF_SPOTS: readonly SurfSpot[] = [
-  {
-    id: 'manu-bay',
-    name: 'Manu Bay',
-    region: 'Waikato',
-    latitude: -37.825,
-    longitude: 174.798,
+export const PROTOTYPE_CONDITIONS_BY_SLUG: Readonly<
+  Record<string, PrototypeSpotConditions>
+> = {
+  'manu-bay': {
     rating: 8.4,
     swellHeight: '1.8 m',
     swellDirection: 'SW',
@@ -20,12 +31,7 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'Mid tide, rising',
     forecastSummary: 'Clean, lined-up lefts with a steady long-period pulse.',
   },
-  {
-    id: 'ngarunui-beach',
-    name: 'Ngarunui Beach',
-    region: 'Waikato',
-    latitude: -37.807,
-    longitude: 174.856,
+  'ngarunui-beach': {
     rating: 6.8,
     swellHeight: '1.4 m',
     swellDirection: 'SW',
@@ -34,26 +40,17 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'Low tide, rising',
     forecastSummary: 'Peaky beach breaks with the best shape around the banks.',
   },
-  {
-    id: 'piha',
-    name: 'Piha',
-    region: 'Auckland',
-    latitude: -36.955,
-    longitude: 174.469,
+  piha: {
     rating: 7.2,
     swellHeight: '1.7 m',
     swellDirection: 'WSW',
     swellPeriod: '12 s',
     wind: 'Gentle SE',
     tide: 'Mid tide',
-    forecastSummary: 'Consistent west-coast energy with improving morning shape.',
+    forecastSummary:
+      'Consistent west-coast energy with improving morning shape.',
   },
-  {
-    id: 'muriwai',
-    name: 'Muriwai',
-    region: 'Auckland',
-    latitude: -36.817,
-    longitude: 174.427,
+  muriwai: {
     rating: 6.5,
     swellHeight: '1.6 m',
     swellDirection: 'W',
@@ -62,40 +59,27 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'High tide, falling',
     forecastSummary: 'Plenty of swell with workable peaks away from the crowd.',
   },
-  {
-    id: 'whangamata',
-    name: 'Whangamatā',
-    region: 'Coromandel',
-    latitude: -37.214,
-    longitude: 175.875,
+  whangamata: {
     rating: 5.9,
     swellHeight: '0.9 m',
     swellDirection: 'NE',
     swellPeriod: '9 s',
     wind: 'Light W',
     tide: 'Mid tide, rising',
-    forecastSummary: 'Small but tidy northeast lines, best on the incoming tide.',
+    forecastSummary:
+      'Small but tidy northeast lines, best on the incoming tide.',
   },
-  {
-    id: 'mount-maunganui',
-    name: 'Mount Maunganui',
-    region: 'Bay of Plenty',
-    latitude: -37.632,
-    longitude: 176.181,
+  'mount-maunganui': {
     rating: 6.1,
     swellHeight: '1.0 m',
     swellDirection: 'ENE',
     swellPeriod: '10 s',
     wind: 'Gentle SW',
     tide: 'Low tide',
-    forecastSummary: 'Fun, clean beach-break walls before the afternoon breeze.',
+    forecastSummary:
+      'Fun, clean beach-break walls before the afternoon breeze.',
   },
-  {
-    id: 'wainui-beach',
-    name: 'Wainui Beach',
-    region: 'Tairāwhiti',
-    latitude: -38.685,
-    longitude: 178.056,
+  'wainui-beach': {
     rating: 7.8,
     swellHeight: '1.5 m',
     swellDirection: 'SE',
@@ -104,12 +88,7 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'Mid tide, falling',
     forecastSummary: 'Open, punchy peaks with clean faces through the morning.',
   },
-  {
-    id: 'lyall-bay',
-    name: 'Lyall Bay',
-    region: 'Wellington',
-    latitude: -41.329,
-    longitude: 174.796,
+  'lyall-bay': {
     rating: 6.3,
     swellHeight: '1.2 m',
     swellDirection: 'S',
@@ -118,12 +97,7 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'High tide',
     forecastSummary: 'A groomed southerly pulse with sheltered conditions.',
   },
-  {
-    id: 'st-clair',
-    name: 'St Clair',
-    region: 'Otago',
-    latitude: -45.912,
-    longitude: 170.489,
+  'st-clair': {
     rating: 7.5,
     swellHeight: '1.6 m',
     swellDirection: 'SSE',
@@ -132,12 +106,7 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'Mid tide, rising',
     forecastSummary: 'Quality southern lines with clean walls near the point.',
   },
-  {
-    id: 'new-brighton',
-    name: 'New Brighton',
-    region: 'Canterbury',
-    latitude: -43.507,
-    longitude: 172.731,
+  'new-brighton': {
     rating: 5.7,
     swellHeight: '1.0 m',
     swellDirection: 'E',
@@ -146,4 +115,14 @@ export const SURF_SPOTS: readonly SurfSpot[] = [
     tide: 'Low tide, rising',
     forecastSummary: 'Small east-coast peaks offering relaxed morning waves.',
   },
-]
+}
+
+export function withPrototypeConditions(spot: SurfSpot): SurfSpotWithConditions {
+  const conditions = PROTOTYPE_CONDITIONS_BY_SLUG[spot.slug]
+
+  return {
+    ...spot,
+    ...(conditions ?? FALLBACK_PROTOTYPE_CONDITIONS),
+    hasPrototypeConditions: conditions !== undefined,
+  }
+}

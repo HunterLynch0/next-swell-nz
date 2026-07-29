@@ -3,8 +3,6 @@ export interface HealthResponse {
   application: string
 }
 
-const HEALTH_URL = 'http://localhost:8080/api/health'
-
 function isHealthResponse(value: unknown): value is HealthResponse {
   if (typeof value !== 'object' || value === null) {
     return false
@@ -19,7 +17,7 @@ function isHealthResponse(value: unknown): value is HealthResponse {
 }
 
 export async function getHealth(): Promise<HealthResponse> {
-  const response = await fetch(HEALTH_URL)
+  const response = await fetch(`${API_BASE_URL}/api/health`)
 
   if (!response.ok) {
     throw new Error(`Health request failed with status ${response.status}`)
@@ -33,3 +31,4 @@ export async function getHealth(): Promise<HealthResponse> {
 
   return body
 }
+import { API_BASE_URL } from './config'
