@@ -1,9 +1,9 @@
 # Breakline NZ
 
-Breakline NZ is a map-first New Zealand surf forecasting web application. This
-initial milestone establishes a responsive React frontend, a Spring Boot API,
-and a verified connection between them. It intentionally uses placeholder map
-and sidebar areas while the product foundation is established.
+Breakline NZ is a map-first New Zealand surf forecasting web application. The
+current interactive-map prototype combines a responsive React interface,
+MapLibre GL JS, ten known surf spots, local favourites, and the existing Spring
+Boot health API.
 
 ## Repository structure
 
@@ -29,7 +29,8 @@ npm run dev
 ```
 
 The frontend runs at <http://localhost:5173>. It requests backend health from
-`http://localhost:8080/api/health`.
+`http://localhost:8080/api/health` and downloads its temporary demo map style
+from `https://demotiles.maplibre.org/style.json`.
 
 ## Backend setup
 
@@ -94,21 +95,30 @@ cd backend
 
 ## Current milestone
 
-- Full-viewport, responsive application shell
-- Placeholder surf-spots sidebar and New Zealand surf map area
+- Interactive MapLibre map centred on New Zealand
+- Navigation controls, loading/error states, and lifecycle cleanup
+- Ten accessible prototype surf-spot markers
+- Searchable, responsive spot sidebar with desktop collapse/mobile drawer
+- Selected spot fly-to behaviour and prototype forecast details
+- Starred spots persisted defensively in localStorage
 - TanStack Query and a typed browser Fetch API health request
-- Backend connection loading, success, and failure states
+- Preserved backend connection loading, success, and failure states
 - Spring Boot health DTO and `GET /api/health`
 - Local CORS access for `http://localhost:5173`
-- Frontend and backend test foundations
+- Behavioural frontend tests that do not require WebGL or downloaded tiles
 
-MapLibre GL JS is installed for the next map milestone but is deliberately not
-initialized yet.
+The map currently uses MapLibre's public demonstration tile style. It is a
+development dependency, not a production map service. All forecast values are
+hardcoded demonstration data. Surf-spot coordinates are initial prototype seed
+coordinates and must be verified before production use.
+
+See [`docs/architecture.md`](docs/architecture.md) for map lifecycle, selection,
+favourites, and future data-source design.
 
 ## Recommended next milestone
 
-Build the first real MapLibre map experience: render New Zealand as the primary
-visual surface, establish an initial map style and viewport, and add a small set
-of public surf-spot markers backed by deterministic local data. Database,
-authentication, forecast providers, and AI should remain out of scope until
-their own milestones.
+Move public surf-spot records behind a small typed backend endpoint while
+keeping the current prototype forecasts deterministic and local. Validate the
+seed coordinates, define a production-ready map-style strategy, and preserve
+the frontend component boundaries. Real forecast providers, databases,
+authentication, and AI should remain separate later milestones.
