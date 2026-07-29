@@ -5,9 +5,11 @@ import { getSpots } from './api/spots'
 import { Sidebar } from './components/Sidebar'
 import { SpotDetails } from './components/SpotDetails'
 import { SurfMap } from './features/map/SurfMap'
+import { AuthPanel } from './features/auth/AuthPanel'
+import { useAuth } from './features/auth/useAuth'
+import { useFavourites } from './features/favourites/useFavourites'
 import { withPrototypeConditions } from './features/spots/prototypeConditions'
 import type { SurfSpotWithConditions } from './features/spots/types'
-import { useStarredSpots } from './features/spots/useStarredSpots'
 
 function App() {
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null)
@@ -16,6 +18,7 @@ function App() {
       typeof window.matchMedia !== 'function' ||
       !window.matchMedia('(max-width: 767px)').matches,
   )
+  const { user, token } = useAuth()
   const healthQuery = useQuery({
     queryKey: ['health'],
     queryFn: getHealth,
@@ -30,11 +33,8 @@ function App() {
     () => (spotsQuery.data ?? []).map(withPrototypeConditions),
     [spotsQuery.data],
   )
-  const validSpotIds = useMemo(
-    () => new Set(spots.map((spot) => spot.id)),
-    [spots],
-  )
-  const { starredSpotIds, toggleStarredSpot } = useStarredSpots(validSpotIds)
+  const { starredSpotIds, toggleStarredSpot, error: favouriteError } =
+    useFavourites({ spots, user, token })
   const selectedSpot =
     spots.find((spot) => spot.id === selectedSpotId) ?? null
 
@@ -69,6 +69,8 @@ function App() {
       />
 
       <main className="relative flex min-h-0 min-w-0 flex-1">
+        <AuthPanel />
+
         <SurfMap
           onSelectSpot={handleSelectSpot}
           selectedSpot={selectedSpot}
@@ -112,6 +114,15 @@ function App() {
             role="status"
           >
             No public known surf spots are available.
+          </div>
+        )}
+
+        {favouriteError !== null && (
+          <div
+            className="absolute inset-x-4 top-20 z-30 mx-auto max-w-sm rounded-xl border border-rose-300/20 bg-slate-950/94 p-3 text-center text-xs text-rose-200 shadow-xl"
+            role="alert"
+          >
+            {favouriteError}
           </div>
         )}
 

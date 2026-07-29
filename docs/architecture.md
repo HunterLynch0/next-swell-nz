@@ -1,88 +1,93 @@
 # Breakline NZ architecture
 
-## Spot source of truth
+## Public spot boundary
 
-PostgreSQL is the source of truth for known surf-spot identity and location:
-database ID, stable slug, name, region, latitude, longitude, spot type, and
-visibility. The frontend no longer contains primary identity or coordinate
-records.
+PostgreSQL remains the source of truth for known spot identity and location.
+Flyway owns schema evolution, while Hibernate only validates mappings. Public
+`GET /api/spots` and `GET /api/spots/{id}` remain available without login and
+only expose public records.
 
-Flyway exclusively owns schema creation and evolution. Versioned SQL migrations
-create `surf_spot` and seed the ten prototype known spots. Hibernate runs with
-`ddl-auto=validate`, so entity mappings are checked against the migrated schema
-without Hibernate creating or altering database objects.
+The frontend obtains spots with TanStack Query and passes them through the
+existing sidebar, selection, details, and MapLibre marker boundaries. Temporary
+forecast conditions remain frontend-only and keyed by stable slug.
 
-The seed coordinates originated in the map prototype and must be verified
-against an authoritative source before production.
+## Authentication flow
 
-## Backend entity-to-DTO flow
+`app_user` stores normalized email, BCrypt password hash, display name, and
+creation time. Registration and login requests pass through validated immutable
+DTOs into `AuthenticationService`:
 
-The backend `spot` package separates persistence and HTTP concerns:
+1. Registration trims/lowercases email, rejects duplicates, hashes the password,
+   stores the entity, and returns a token DTO.
+2. Login applies the same normalization and returns one generic invalid-
+   credentials response whether the email is absent or the password is wrong.
+3. Controllers return DTOs only; hashes and entities never cross the HTTP
+   boundary.
 
-1. `SurfSpotRepository` queries only `KNOWN` and `PUBLIC` rows and orders lists
-   by name.
-2. `SurfSpotService` owns the read-only transactional use cases and maps
-   entities to immutable `SurfSpotResponse` records.
-3. `SurfSpotController` exposes `GET /api/spots` and `GET /api/spots/{id}` and
-   delegates directly to the service.
-4. `SurfSpotExceptionHandler` turns missing public records into a consistent
-   404 response.
+`POST /api/auth/register` and `POST /api/auth/login` are public.
+`GET /api/auth/me` requires a valid bearer token and resolves the current
+database user from the JWT subject.
 
-JPA entities never cross the controller boundary. Enum values are persisted as
-strings so database records remain readable and stable if enum declaration
-order changes.
+## Token flow
 
-Only public known spots are listed. A direct lookup also requires public
-visibility, preventing a private record from being exposed through the public
-endpoint.
+The backend uses Spring Security OAuth2 Resource Server JWT support rather than
+a handwritten parser. `JWT_SECRET` creates a shared HS256 encoder/decoder key.
+Tokens contain:
 
-## Frontend TanStack Query flow
+- user database ID as `sub`
+- normalized email claim
+- issuer, issued-at, and one-hour expiry
 
-The API base URL is centralized in `frontend/src/api/config.ts` and comes from
-`VITE_API_BASE_URL`, with a local `http://localhost:8080` fallback.
+Security is stateless. Missing/invalid tokens and forbidden requests return
+small JSON errors. The local CORS configuration permits the Vite origin,
+required methods, `Content-Type`, and `Authorization`.
 
-`getSpots` uses the browser Fetch API and validates the unknown JSON response
-before returning typed `SurfSpot` values. `App` owns the `['spots']` TanStack
-Query and passes the resulting array to the existing UI boundaries:
+The frontend stores the access token through
+`features/auth/tokenStorage.ts` only. `AuthProvider` restores `/api/auth/me`,
+owns authenticated user state, and supplies login/register/logout actions.
+Authenticated API functions explicitly pass the token to the central fetch
+utility, which adds the bearer header.
 
-1. `Sidebar` searches and selects API spots.
-2. `SurfMap` creates markers from API longitude/latitude and preserves fly-to
-   behavior.
-3. `App` keeps selection by database ID.
-4. `useStarredSpots` persists valid database IDs in localStorage.
-5. Loading, retryable failure, and empty-response states are explicit.
+LocalStorage token persistence is an MVP compromise and needs production
+hardening against XSS and token lifecycle risks.
 
-The health query remains independent, so the existing backend indicator keeps
-its loading/success/failure behavior.
+## User ownership and favourite boundary
 
-## Prototype forecast-data boundary
+`user_favourite` uses `(user_id, surf_spot_id)` as its primary key. The user
+foreign key cascades deletion, preventing orphan favourites and duplicate rows.
 
-Temporary rating, swell, wind, tide, and summary fields are intentionally not in
-the database. They live in
-`frontend/src/features/spots/prototypeConditions.ts`, keyed by the stable backend
-slug. API spots are enriched for display only after they are fetched.
+Every favourite controller derives ownership exclusively from the authenticated
+JWT subject. There is no user-ID request parameter. The service verifies the
+database user and public spot, and repository queries always scope by that
+user. Lists are ordered by spot name. PostgreSQL `ON CONFLICT DO NOTHING` makes
+add idempotent; scoped DELETE makes removal idempotent.
 
-An API spot without configured prototype conditions receives a safe
-“not available” display instead of throwing. This makes the persistent spot
-catalog independently extensible while keeping demonstration forecast data
-clearly non-authoritative.
+Private or unavailable spots produce 404 and are not returned as favourites.
 
-## Interactive map ownership and lifecycle
+## Anonymous versus authenticated favourites
 
-`App` owns product-level UI state: selected database spot ID, sidebar state, and
-starred IDs. `SurfMap` owns the MapLibre instance because it owns the map
-container DOM node.
+Anonymous users keep the existing numeric spot-ID set in localStorage. When a
+login or registration succeeds:
 
-The map component creates one MapLibre map, adds navigation controls, listens
-for load/errors, observes container resizing, and cleans up observers, listeners,
-markers, and the map instance. API data changes replace accessible HTML markers
-without rebuilding the rest of the application. Longitude/latitude order and
-smooth selection movement remain unchanged.
+1. Valid anonymous IDs are read.
+2. Each is sent to the authenticated favourite endpoint.
+3. Duplicate server rows are ignored safely.
+4. The TanStack favourite query is refreshed.
+5. Only IDs whose POST succeeded are removed from anonymous storage.
 
-## Why mutations are deferred
+Authenticated star/unstar actions use TanStack Query mutations with optimistic
+cache updates, rollback on failure, and server invalidation. Logging out changes
+the UI back to anonymous local favourites and does not delete database rows.
 
-The public API intentionally has no POST, PATCH, or DELETE endpoints. Creating
-or editing spots requires authentication, ownership, and private-by-default
-rules. Adding mutations before those controls would risk publicly exposing
-user-created locations. These endpoints are deferred to a later authenticated
-milestone.
+## Map-first UI
+
+Authentication uses a compact modal/account chip over the existing map rather
+than replacing it with a dashboard. Sidebar search, marker selection, fly-to,
+responsive layout, prototype details, and backend health remain intact.
+
+## Deferred private pins
+
+This milestone establishes identity and ownership but does not create map pins.
+Private user-created spots need their own owner-scoped read/write API and must
+default to `PRIVATE`. They are deferred to the next milestone so they cannot
+accidentally enter the publicly cacheable known-spot endpoints.

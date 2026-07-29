@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SurfSpotWithConditions } from './features/spots/types'
+import { AuthProvider } from './features/auth/AuthContext'
 import App from './App'
 
 const API_SPOTS = [
@@ -81,7 +82,9 @@ function renderApp() {
 
   return render(
     <QueryClientProvider client={queryClient}>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </QueryClientProvider>,
   )
 }
@@ -252,5 +255,128 @@ describe('App', () => {
     renderApp()
 
     expect(await screen.findByText('Backend unavailable')).toBeInTheDocument()
+  })
+
+  it('uses authenticated server favourites in the Starred section', async () => {
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([API_SPOTS[2]]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+
+    expect(await screen.findByText('Hunter')).toBeInTheDocument()
+    const starred = screen.getByRole('region', { name: 'Starred' })
+    expect(
+      await within(starred).findByRole('button', { name: /^Piha/ }),
+    ).toBeInTheDocument()
+  })
+
+  it('migrates successful anonymous favourites after authentication', async () => {
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    localStorage.setItem('breakline-nz:starred-spots', '[3]')
+    const fetchMock = vi.mocked(globalThis.fetch)
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/favourites/3') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse(API_SPOTS[2]))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+
+    await screen.findByText('Hunter')
+    await vi.waitFor(() => {
+      expect(localStorage.getItem('breakline-nz:starred-spots')).toBe('[]')
+    })
+    const migrationCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).endsWith('/api/users/me/favourites/3') &&
+        init?.method === 'POST',
+    )
+    expect(migrationCall).toBeDefined()
+    expect(new Headers(migrationCall?.[1]?.headers).get('Authorization')).toBe(
+      'Bearer signed-token',
+    )
+  })
+
+  it('reports authenticated favourite API errors and rolls back', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (
+        url.endsWith('/api/users/me/favourites/3') &&
+        init?.method === 'POST'
+      ) {
+        return Promise.resolve(
+          jsonResponse({ code: 'FAILED', message: 'Unavailable' }, 503),
+        )
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+    const knownSpots = await screen.findByRole('region', { name: 'Known Spots' })
+    await screen.findByText('Hunter')
+    await user.click(
+      await within(knownSpots).findByRole('button', { name: 'Star Piha' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'Favourite changes could not be saved. Please try again.',
+      ),
+    ).toBeInTheDocument()
   })
 })

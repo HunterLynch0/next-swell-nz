@@ -1,52 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-
-const STARRED_SPOTS_STORAGE_KEY = 'breakline-nz:starred-spots'
-
-function readStarredSpotIds(validSpotIds: ReadonlySet<number>): Set<number> {
-  try {
-    const storedValue = localStorage.getItem(STARRED_SPOTS_STORAGE_KEY)
-
-    if (storedValue === null) {
-      return new Set()
-    }
-
-    const parsedValue: unknown = JSON.parse(storedValue)
-
-    if (!Array.isArray(parsedValue)) {
-      return new Set()
-    }
-
-    return new Set(
-      parsedValue.filter(
-        (value): value is number =>
-          typeof value === 'number' &&
-          Number.isSafeInteger(value) &&
-          validSpotIds.has(value),
-      ),
-    )
-  } catch {
-    return new Set()
-  }
-}
-
-function persistStarredSpotIds(starredSpotIds: ReadonlySet<number>): void {
-  try {
-    localStorage.setItem(
-      STARRED_SPOTS_STORAGE_KEY,
-      JSON.stringify([...starredSpotIds]),
-    )
-  } catch {
-    // Favourites remain available for this session if storage is unavailable.
-  }
-}
+import {
+  persistAnonymousFavouriteIds,
+  readAnonymousFavouriteIds,
+} from '../favourites/anonymousFavouriteStorage'
 
 export function useStarredSpots(validSpotIds: ReadonlySet<number>) {
   const [starredSpotIds, setStarredSpotIds] = useState<ReadonlySet<number>>(() =>
-    readStarredSpotIds(validSpotIds),
+    readAnonymousFavouriteIds(validSpotIds),
   )
 
   useEffect(() => {
-    setStarredSpotIds(readStarredSpotIds(validSpotIds))
+    setStarredSpotIds(readAnonymousFavouriteIds(validSpotIds))
   }, [validSpotIds])
 
   const toggleStarredSpot = useCallback((spotId: number) => {
@@ -59,7 +23,7 @@ export function useStarredSpots(validSpotIds: ReadonlySet<number>) {
         nextIds.add(spotId)
       }
 
-      persistStarredSpotIds(nextIds)
+      persistAnonymousFavouriteIds(nextIds)
       return nextIds
     })
   }, [])

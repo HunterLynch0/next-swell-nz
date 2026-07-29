@@ -1,5 +1,5 @@
 import type { SpotType, SpotVisibility, SurfSpot } from '../features/spots/types'
-import { API_BASE_URL } from './config'
+import { apiFetch } from './client'
 
 function isSpotType(value: unknown): value is SpotType {
   return value === 'KNOWN' || value === 'USER_CREATED'
@@ -9,7 +9,7 @@ function isSpotVisibility(value: unknown): value is SpotVisibility {
   return value === 'PUBLIC' || value === 'PRIVATE'
 }
 
-function isSurfSpot(value: unknown): value is SurfSpot {
+export function isSurfSpot(value: unknown): value is SurfSpot {
   if (typeof value !== 'object' || value === null) {
     return false
   }
@@ -42,11 +42,7 @@ function isSurfSpot(value: unknown): value is SurfSpot {
 }
 
 export async function getSpots(): Promise<SurfSpot[]> {
-  const response = await fetch(`${API_BASE_URL}/api/spots`)
-
-  if (!response.ok) {
-    throw new Error(`Spots request failed with status ${response.status}`)
-  }
+  const response = await apiFetch('/api/spots')
 
   const body: unknown = await response.json()
 
