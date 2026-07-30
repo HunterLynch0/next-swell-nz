@@ -107,9 +107,10 @@ responsive layout, prototype details, and backend health remain intact.
 
 Authenticated private spots use a separate TanStack Query key and a distinct
 **My Spots** section. They are combined with public spots only at the map display
-boundary. MapLibre itself remains a single long-lived instance; private marker
-changes and temporary placement markers are attached and cleaned up through
-effects without reconstructing the map.
+boundary. MapLibre itself remains a single long-lived instance. Known and
+private spots share one GeoJSON source and canvas-rendered circle layers; spot
+or selection changes update that source with `setData`. The single temporary
+placement marker remains an HTML marker managed by an effect.
 
 The placement workflow stores its temporary location only in React state. A
 successful create refreshes the authenticated query, selects the server
@@ -118,3 +119,32 @@ Cancel, Escape, and logout remove placement state. Logging out also removes
 private records from the displayed spot set immediately, even if their
 authenticated query remains cached. Private spots are not sent through the
 favourite hook and are never stored in localStorage.
+
+## Basemap provider boundary
+
+`features/map/basemaps.ts` is the single provider boundary for LINZ tile and
+style URLs, attribution, API-key validation, provider zoom metadata, and
+basemap preference persistence. `SurfMap` asks that module for either the
+default Aerial raster style or the Topographic StyleJSON URL; it does not embed
+provider URLs or credentials itself.
+
+The Aerial mode defines a MapLibre raster source using LINZ WebMercatorQuad
+WebP tiles. Topographic mode uses the LINZ `topographic-v2` StyleJSON. Both use
+the same `VITE_LINZ_BASEMAPS_API_KEY`, and attribution remains in MapLibre's
+visible attribution control. A missing key prevents map construction and
+produces a configuration error that never includes credential material.
+
+Changing modes calls `setStyle` on the existing MapLibre instance. The current
+center, zoom, bearing, and pitch are captured and restored after `style.load`.
+Navigation controls, delegated spot interactions, ResizeObserver integration,
+and the temporary placement marker remain attached. Because `setStyle` removes
+custom style content, each active `style.load` restores the latest spot GeoJSON
+source and circle layers. Delegated layer handlers are registered once on the
+map rather than once per style. A small non-opaque status appears during style
+loading.
+
+The safe preference value (`aerial` or `topographic`) is stored under a
+map-specific localStorage key. Unknown values or unavailable localStorage fall
+back to Aerial. Production deployments must treat the Vite-prefixed key as
+browser-visible, apply provider-side domain/usage controls where available,
+retain LINZ attribution, and monitor provider limits.

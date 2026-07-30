@@ -40,6 +40,19 @@ openssl rand -base64 32
 because Vite-prefixed values are exposed to browser code. The backend fails at
 startup if `JWT_SECRET` is absent or shorter than 32 bytes.
 
+Configure the browser basemap separately:
+
+```sh
+cp frontend/.env.example frontend/.env.local
+```
+
+Set `VITE_LINZ_BASEMAPS_API_KEY` in `frontend/.env.local` to a LINZ Basemaps
+API key. Obtain a development key from
+[LINZ Basemaps](https://basemaps.linz.govt.nz/). Vite exposes every `VITE_`
+value to browser code, so this is a client-side provider credential rather than
+a secret; restrict its allowed domains and usage in LINZ when those controls
+are available. Restart the Vite server after changing the file.
+
 ## Database and migrations
 
 Example local database creation:
@@ -155,7 +168,13 @@ npm run dev
 ```
 
 The frontend runs at <http://localhost:5173>. The map remains available without
-an account.
+an account. Aerial is the default LINZ basemap, with Topographic available from
+the compact selector over the map. The selected mode is stored locally; missing
+or invalid stored values safely fall back to Aerial. LINZ attribution remains
+visible in the MapLibre attribution control.
+
+Aerial imagery is historical source photography, not a real-time view.
+Capture dates and update cadence vary by location.
 
 Anonymous favourite IDs remain in localStorage. After login or registration,
 valid anonymous favourites are sent to the authenticated API. Only successful
@@ -200,7 +219,10 @@ the developer’s PostgreSQL instance.
 - User-created pins are private to their owner; sharing and public promotion are
   not implemented.
 - Prototype forecast values remain frontend demonstration data.
-- Seed coordinates and the demo map provider require production review.
+- Seed coordinates require production review.
+- Production use of LINZ Basemaps requires an appropriate API key policy,
+  domain restrictions where available, attribution compliance, and monitoring
+  against the provider's usage limits.
 
 The recommended next milestone is authenticated, private-by-default
 user-created surf spots with explicit ownership checks—without exposing those
