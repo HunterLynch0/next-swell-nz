@@ -63,14 +63,30 @@ class ForecastSpotAccessService {
             Long id,
             String name,
             Double latitude,
-            Double longitude
+            Double longitude,
+            Double forecastLatitude,
+            Double forecastLongitude
     ) {
+        double selectedForecastLatitude() {
+            return hasForecastCoordinates() ? forecastLatitude : latitude;
+        }
+
+        double selectedForecastLongitude() {
+            return hasForecastCoordinates() ? forecastLongitude : longitude;
+        }
+
+        private boolean hasForecastCoordinates() {
+            return forecastLatitude != null && forecastLongitude != null;
+        }
+
         private static ForecastSpot from(SurfSpot spot) {
             return new ForecastSpot(
                     spot.getId(),
                     spot.getName(),
                     spot.getLatitude(),
-                    spot.getLongitude()
+                    spot.getLongitude(),
+                    spot.getForecastLatitude(),
+                    spot.getForecastLongitude()
             );
         }
     }

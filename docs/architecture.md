@@ -8,7 +8,46 @@ Flyway owns schema evolution, while Hibernate only validates mappings. Public
 only expose public records.
 
 The frontend obtains spots with TanStack Query and passes them through the
-existing sidebar, selection, details, and MapLibre marker boundaries.
+existing sidebar, ID-based selection, details, and MapLibre GeoJSON boundaries.
+
+## Known-spot data boundary
+
+Known and private spots share `surf_spot`, but their database invariants remain
+separate:
+
+- imported known spots are `KNOWN`/`PUBLIC` with a null
+  `created_by_user_id`;
+- user-created spots are `USER_CREATED`/`PRIVATE` with a non-null owner;
+- public repositories require `KNOWN` and `PUBLIC`;
+- owner routes require the authenticated owner and `USER_CREATED`.
+
+Migration V6 adds nullable `subregion`, `break_type`, `forecast_latitude`,
+`forecast_longitude`, `source_name`, and `source_reference`. Nullable metadata
+keeps existing private rows valid. `break_type` uses the existing string-enum
+mapping style, and database checks constrain its supported values, coordinate
+ranges, and the completeness of the optional forecast pair. Public and
+favourite DTOs may expose `subregion` and `breakType`; source provenance remains
+internal.
+
+The curated source is
+`backend/src/main/resources/data/nz-known-surf-spots.csv`. The development
+workflow is:
+
+1. Parse the entire UTF-8 CSV with a CSV-aware parser.
+2. Validate its exact headers and every row, including stable unique slugs,
+   required text, coordinate ranges, boolean classification, break type, and
+   complete-or-blank forecast coordinates.
+3. Generate an explicit versioned SQL migration from the validated records.
+4. Commit both the reviewed CSV and SQL migration.
+5. Let Flyway apply the SQL once; application startup never reads the CSV.
+
+V6 inserts ownerless `KNOWN`/`PUBLIC` rows and lets the identity column allocate
+IDs. Its `ON CONFLICT (slug) DO NOTHING` clause preserves matching records,
+their metadata, IDs, favourites, and foreign keys. It does not truncate,
+delete, rewrite private rows, or reset identity state. An applied import
+migration is never edited. A reviewed coordinate correction uses a later
+versioned migration with an `UPDATE surf_spot ... WHERE slug = ...`; changing
+the CSV alone does not mutate a database.
 
 ## Live forecast provider boundary
 
@@ -57,6 +96,13 @@ spot names, requested spot coordinates, ownership decisions, and exceptions
 are not cached. The final response is composed from the currently authorized
 spot metadata plus cached grid data, so a shared coordinate cache cannot leak a
 private spot identity.
+
+Coordinate selection is pair-based. A spot's stored `forecast_latitude` and
+`forecast_longitude` are preferred only when both are non-null; otherwise both
+marker coordinates are used. An incomplete forecast pair can never mix with a
+marker coordinate. The final selected pair is normalized into the existing
+coordinate cache key, while the response continues identifying the authorized
+spot and its marker location.
 
 The in-memory cache is intentionally local to one backend process. A future
 multi-instance deployment can replace or expand this boundary with a shared
@@ -179,7 +225,10 @@ Authenticated private spots use a separate TanStack Query key and a distinct
 **My Spots** section. They are combined with public spots only at the map display
 boundary. MapLibre itself remains a single long-lived instance. Known and
 private spots share one GeoJSON source and canvas-rendered circle layers; spot
-or selection changes update that source with `setData`. The single temporary
+or selection changes update that source with `setData`. Known spots remain cyan,
+private spots remain purple, and selection is carried as a GeoJSON property.
+This keeps 100-plus permanent spots in the WebGL render cycle rather than
+creating one React component or HTML marker per record. The single temporary
 placement marker remains an HTML marker managed by an effect.
 
 The placement workflow stores its temporary location only in React state. A

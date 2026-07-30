@@ -46,11 +46,49 @@ class ForecastSpotAccessServiceTests {
                 service.getPublicSpot(1L);
 
         assertThat(result.name()).isEqualTo("Wainui Beach");
+        assertThat(result.selectedForecastLatitude()).isEqualTo(-38.68);
+        assertThat(result.selectedForecastLongitude()).isEqualTo(178.05);
         verify(spotRepository).findByIdAndSpotTypeAndVisibility(
                 1L,
                 SpotType.KNOWN,
                 SpotVisibility.PUBLIC
         );
+    }
+
+    @Test
+    void completeForecastCoordinatesArePreferred() {
+        SurfSpot spot = spot(1L, "Wainui Beach");
+        when(spot.getForecastLatitude()).thenReturn(-38.7);
+        when(spot.getForecastLongitude()).thenReturn(178.1);
+        when(spotRepository.findByIdAndSpotTypeAndVisibility(
+                1L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        )).thenReturn(Optional.of(spot));
+
+        ForecastSpotAccessService.ForecastSpot result =
+                service.getPublicSpot(1L);
+
+        assertThat(result.selectedForecastLatitude()).isEqualTo(-38.7);
+        assertThat(result.selectedForecastLongitude()).isEqualTo(178.1);
+    }
+
+    @Test
+    void incompleteForecastCoordinatesUseTheCompleteMarkerPair() {
+        SurfSpot spot = spot(1L, "Wainui Beach");
+        when(spot.getForecastLatitude()).thenReturn(-38.7);
+        when(spot.getForecastLongitude()).thenReturn(null);
+        when(spotRepository.findByIdAndSpotTypeAndVisibility(
+                1L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        )).thenReturn(Optional.of(spot));
+
+        ForecastSpotAccessService.ForecastSpot result =
+                service.getPublicSpot(1L);
+
+        assertThat(result.selectedForecastLatitude()).isEqualTo(-38.68);
+        assertThat(result.selectedForecastLongitude()).isEqualTo(178.05);
     }
 
     @Test
@@ -106,6 +144,8 @@ class ForecastSpotAccessServiceTests {
         when(spot.getName()).thenReturn(name);
         when(spot.getLatitude()).thenReturn(-38.68);
         when(spot.getLongitude()).thenReturn(178.05);
+        when(spot.getForecastLatitude()).thenReturn(null);
+        when(spot.getForecastLongitude()).thenReturn(null);
         return spot;
     }
 }

@@ -543,6 +543,40 @@ describe('SurfMap basemap modes', () => {
     expect(localStorage.getItem(BASEMAP_MODE_STORAGE_KEY)).toBe('topographic')
   })
 
+  it('renders and restores 100 known spots without creating HTML markers', async () => {
+    const user = userEvent.setup()
+    const knownSpots = Array.from({ length: 100 }, (_, index) => ({
+      ...KNOWN_SPOT,
+      id: index + 1,
+      slug: `known-spot-${index + 1}`,
+      name: `Known Spot ${index + 1}`,
+      latitude: -34 - index * 0.1,
+      longitude: 166 + index * 0.1,
+    }))
+
+    renderMap({ spots: knownSpots, selectedSpot: null })
+    const map = currentMap()
+    act(() => map.emit('load'))
+
+    const initialData = map.sources.get(SPOT_SOURCE_ID)?.data as {
+      features: Array<{ properties: { id: number } }>
+    }
+    expect(initialData.features).toHaveLength(100)
+    expect(maplibreState.markers).toHaveLength(0)
+
+    await user.click(screen.getByRole('button', { name: 'Topographic' }))
+    act(() => map.emit('style.load'))
+
+    const restoredData = map.sources.get(SPOT_SOURCE_ID)?.data as {
+      features: Array<{ properties: { id: number } }>
+    }
+    expect(restoredData.features).toHaveLength(100)
+    expect(restoredData.features.at(-1)?.properties.id).toBe(100)
+    expect(maplibreState.maps).toHaveLength(1)
+    expect(maplibreState.markers).toHaveLength(0)
+    expect(map.handlers.get(`click:${SPOT_LAYER_ID}`)?.size).toBe(1)
+  })
+
   it('selects the correct spot from a layer feature click', () => {
     const onSelectSpot = vi.fn()
     renderMap({ onSelectSpot })

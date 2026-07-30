@@ -5,6 +5,8 @@ public record SurfSpotResponse(
         String slug,
         String name,
         String region,
+        String subregion,
+        BreakType breakType,
         Double latitude,
         Double longitude,
         SpotType spotType,

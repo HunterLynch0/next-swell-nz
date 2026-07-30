@@ -34,8 +34,8 @@ class SurfForecastService {
             ForecastSpotAccessService.ForecastSpot spot
     ) {
         CoordinateForecast coordinateForecast = coordinateService.getForecast(
-                coordinateKey.normalize(spot.latitude()),
-                coordinateKey.normalize(spot.longitude())
+                coordinateKey.normalize(spot.selectedForecastLatitude()),
+                coordinateKey.normalize(spot.selectedForecastLongitude())
         );
 
         return new SurfForecastResponse(

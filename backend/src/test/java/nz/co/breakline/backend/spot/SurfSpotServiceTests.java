@@ -42,6 +42,8 @@ class SurfSpotServiceTests {
                 "manu-bay",
                 "Manu Bay",
                 "Waikato",
+                null,
+                null,
                 -37.825,
                 174.798,
                 SpotType.KNOWN,
@@ -51,6 +53,35 @@ class SurfSpotServiceTests {
                 SpotType.KNOWN,
                 SpotVisibility.PUBLIC
         );
+    }
+
+    @Test
+    void mapsKnownSpotMetadataWithoutExposingInternalSourceFields() {
+        SurfSpot spot = mock(SurfSpot.class);
+        when(spot.getId()).thenReturn(101L);
+        when(spot.getSlug()).thenReturn("anaura-bay");
+        when(spot.getName()).thenReturn("Anaura Bay");
+        when(spot.getRegion()).thenReturn("Gisborne");
+        when(spot.getSubregion()).thenReturn("East Coast");
+        when(spot.getBreakType()).thenReturn(BreakType.BEACH);
+        when(spot.getLatitude()).thenReturn(-38.243);
+        when(spot.getLongitude()).thenReturn(178.317);
+        when(spot.getSpotType()).thenReturn(SpotType.KNOWN);
+        when(spot.getVisibility()).thenReturn(SpotVisibility.PUBLIC);
+        when(repository.findByIdAndSpotTypeAndVisibility(
+                101L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        )).thenReturn(Optional.of(spot));
+
+        SurfSpotResponse result = service.getPublicSpot(101L);
+
+        assertThat(result.region()).isEqualTo("Gisborne");
+        assertThat(result.subregion()).isEqualTo("East Coast");
+        assertThat(result.breakType()).isEqualTo(BreakType.BEACH);
+        assertThat(SurfSpotResponse.class.getRecordComponents())
+                .extracting(component -> component.getName())
+                .doesNotContain("sourceName", "sourceReference");
     }
 
     @Test

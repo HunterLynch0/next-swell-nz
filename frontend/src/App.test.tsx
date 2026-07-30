@@ -287,6 +287,39 @@ describe('App', () => {
     expect(screen.queryByText('8.4')).not.toBeInTheDocument()
   })
 
+  it('selects an imported known spot and displays its metadata', async () => {
+    const user = userEvent.setup()
+    const importedSpot = {
+      id: 101,
+      slug: 'anaura-bay',
+      name: 'Anaura Bay',
+      region: 'Gisborne',
+      subregion: 'East Coast',
+      breakType: 'BEACH',
+      latitude: -38.243,
+      longitude: 178.317,
+      spotType: 'KNOWN',
+      visibility: 'PUBLIC',
+    }
+    mockSuccessfulApi([importedSpot])
+    renderApp()
+    const knownSpots = await screen.findByRole('region', {
+      name: 'Known Spots',
+    })
+
+    await user.click(
+      await within(knownSpots).findByRole('button', { name: /^Anaura Bay/ }),
+    )
+
+    const details = screen.getByRole('complementary', {
+      name: 'Anaura Bay surf spot details',
+    })
+    expect(screen.getByText(/centred on Anaura Bay/)).toBeInTheDocument()
+    expect(within(details).getAllByText('Gisborne').length).toBeGreaterThan(0)
+    expect(within(details).getByText('East Coast')).toBeInTheDocument()
+    expect(within(details).getByText('Beach')).toBeInTheDocument()
+  })
+
   it('stars and restores spots using API IDs', async () => {
     const user = userEvent.setup()
     renderApp()

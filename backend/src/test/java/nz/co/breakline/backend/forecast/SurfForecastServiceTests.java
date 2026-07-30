@@ -35,7 +35,9 @@ class SurfForecastServiceTests {
                         1L,
                         "Wainui Beach",
                         -38.6804,
-                        178.0504
+                        178.0504,
+                        null,
+                        null
                 )
         );
         when(coordinateService.getForecast(-38.68, 178.05))
@@ -51,6 +53,31 @@ class SurfForecastServiceTests {
                         178.0504
                 ));
         verify(coordinateService).getForecast(-38.68, 178.05);
+    }
+
+    @Test
+    void usesTheCompleteForecastCoordinatePairForProviderAndCacheLookup() {
+        when(accessService.getPublicSpot(1L)).thenReturn(
+                new ForecastSpotAccessService.ForecastSpot(
+                        1L,
+                        "Wainui Beach",
+                        -38.6804,
+                        178.0504,
+                        -38.705,
+                        178.105
+                )
+        );
+        when(coordinateService.getForecast(-38.705, 178.105))
+                .thenReturn(ForecastTestData.coordinateForecast());
+
+        SurfForecastResponse response = service.getPublicForecast(1L);
+
+        verify(coordinateService).getForecast(-38.705, 178.105);
+        assertThat(response.requestedLocation())
+                .isEqualTo(new ForecastLocationResponse(
+                        -38.6804,
+                        178.0504
+                ));
     }
 
     @Test
@@ -73,7 +100,9 @@ class SurfForecastServiceTests {
                         14L,
                         "Secret Reef",
                         -38.6804,
-                        178.0504
+                        178.0504,
+                        null,
+                        null
                 )
         );
         when(coordinateService.getForecast(-38.68, 178.05))

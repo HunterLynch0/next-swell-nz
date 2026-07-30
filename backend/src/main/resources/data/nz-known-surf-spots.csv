@@ -1,0 +1,101 @@
+name,slug,region,subregion,break_type,latitude,longitude,forecast_latitude,forecast_longitude,public_access,source_name,source_reference
+Anaura Bay,anaura-bay,Gisborne,East Coast,BEACH,-38.243,178.317,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/anaura-bay/
+Cook's Cove,cooks-cove,Gisborne,Tolaga Bay,BEACH,-38.377,178.338,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/cooks-cove/
+Kaiaua Bay,kaiaua-bay,Gisborne,East Coast,BEACH,-38.313,178.326,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/kaiaua-bay/
+Loisell's Beach,loisells-beach,Gisborne,East Coast,BEACH,-38.458,178.295,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/loisells-beach/
+Makorori Centres,makorori-centres,Gisborne,Makorori,BEACH,-38.659,178.114,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/makorori-centres/
+Makorori Point,makorori-point,Gisborne,Makorori,POINT,-38.664,178.108,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/makorori-point/
+Midway Pipe,midway-pipe,Gisborne,Gisborne City,BEACH,-38.674,177.997,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/midway-pipe/
+North Makorori Reef,north-makorori-reef,Gisborne,Makorori,REEF,-38.656,178.141,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/north-makorori-reef/
+Pouawa Beach,pouawa-beach,Gisborne,Pouawa,BEACH,-38.609,178.195,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/pouawa-beach/
+Sponge Bay,sponge-bay,Gisborne,Gisborne City,BEACH,-38.701,178.058,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/sponge-bay/
+Tokomaru Bay,tokomaru-bay,Gisborne,East Coast,BEACH,-38.112,178.342,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/tokomaru-bay/
+Tolaga Bay,tolaga-bay,Gisborne,Tolaga Bay,BEACH,-38.372,178.309,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/tolaga-bay/
+Tuamotu Island,tuamotu-island,Gisborne,Gisborne City,REEF,-38.707,178.051,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/tuamotu-island/
+Waikanae Beach,waikanae-beach-gisborne,Gisborne,Gisborne City,BEACH,-38.672,178.016,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/waikanae-beach/
+Wainui,wainui-gisborne,Gisborne,Wainui,BEACH,-38.681,178.08,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/gisborne/wainui/
+90 Mile Beach,90-mile-beach,Northland,Far North,BEACH,-35.039,173.164,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/90-mile-beach/
+Ahipara Beach,ahipara-beach,Northland,Far North,BEACH,-35.175,173.133,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/ahipara-beach/
+Baylys Beach,baylys-beach,Northland,Kaipara,BEACH,-35.956,173.742,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/baylys-beach/
+Henderson Bay,henderson-bay,Northland,Far North,BEACH,-34.741,173.119,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/henderson-bay/
+Matauri Bay,matauri-bay,Northland,Bay of Islands,BEACH,-35.034,173.915,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/matauri-bay/
+Ocean Beach,ocean-beach-northland,Northland,Whangarei Heads,BEACH,-35.836,174.575,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/ocean-beach/
+Sandy Bay,sandy-bay-northland,Northland,Tutukaka Coast,BEACH,-35.556,174.477,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/sandy-bay/
+Shipwreck Bay,shipwreck-bay,Northland,Ahipara,POINT,-35.176,173.119,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/shipwreck-bay/
+Waipu Cove,waipu-cove,Northland,Bream Bay,BEACH,-36.028,174.509,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/northland/waipu-cove/
+Bethells Beach,bethells-beach,Auckland,West Auckland,BEACH,-36.895,174.442,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/bethells-beach/
+Forestry,forestry,Auckland,Rodney,BEACH,-36.167,174.653,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/forestry/
+Karekare,karekare,Auckland,West Auckland,BEACH,-36.988,174.469,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/karekare/
+Mangawhai Heads,mangawhai-heads,Auckland,Rodney,BEACH,-36.081,174.598,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/mangawhai-heads/
+Muriwai,muriwai,Auckland,West Auckland,BEACH,-36.83,174.424,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/muriwai/
+Piha,piha,Auckland,West Auckland,BEACH,-36.953,174.468,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/piha/
+Te Arai Point,te-arai-point,Auckland,Rodney,POINT,-36.158,174.647,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/te-arai-point/
+Whatipu,whatipu,Auckland,Manukau Heads,BEACH,-37.051,174.506,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/auckland/whatipu/
+Hahei,hahei,Coromandel,Mercury Bay,BEACH,-36.841,175.816,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/hahei/
+Hot Water Beach,hot-water-beach,Coromandel,Mercury Bay,BEACH,-36.886,175.824,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/hot-water-beach/
+Onemana,onemana,Coromandel,Whangamata,BEACH,-37.152,175.882,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/onemana/
+Opoutere,opoutere,Coromandel,Whangamata,BEACH,-37.107,175.891,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/opoutere/
+Pauanui,pauanui,Coromandel,Tairua Harbour,BEACH,-37.018,175.871,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/pauanui/
+Tairua,tairua,Coromandel,Tairua Harbour,BEACH,-36.992,175.861,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/tairua/
+Whangamata Bar,whangamata-bar,Coromandel,Whangamata,RIVER_MOUTH,-37.207,175.877,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/whangamata-bar/
+Whiritoa,whiritoa,Coromandel,Whangamata,BEACH,-37.282,175.905,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/coromandel/whiritoa/
+Indicators,indicators,Waikato,Raglan,POINT,-37.823,174.796,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/indicators/
+Manu Bay,manu-bay,Waikato,Raglan,POINT,-37.821,174.813,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/manu-bay/
+Raglan Bar,raglan-bar,Waikato,Raglan,RIVER_MOUTH,-37.805,174.833,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/raglan-bar/
+Ruapuke,ruapuke,Waikato,Raglan Coast,BEACH,-37.892,174.763,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/ruapuke/
+Wainui Beach,wainui-beach-raglan,Waikato,Raglan,BEACH,-37.816,174.828,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/wainui-beach/
+Whale Bay,whale-bay,Waikato,Raglan,POINT,-37.822,174.802,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/waikato-raglan/whale-bay/
+Maketu,maketu,Bay of Plenty,Western Bay of Plenty,RIVER_MOUTH,-37.751,176.459,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/maketu/
+Mount Maunganui Main Beach,mount-maunganui-main-beach,Bay of Plenty,Tauranga,BEACH,-37.632,176.18,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/mount-maunganui-main-beach/
+Ohope Beach,ohope-beach,Bay of Plenty,Whakatane,BEACH,-37.958,177.027,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/ohope-beach/
+Papamoa Beach,papamoa-beach,Bay of Plenty,Tauranga,BEACH,-37.695,176.286,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/papamoa-beach/
+Pukehina Beach,pukehina-beach,Bay of Plenty,Western Bay of Plenty,BEACH,-37.789,176.53,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/pukehina-beach/
+Tay Street,tay-street,Bay of Plenty,Mount Maunganui,BEACH,-37.646,176.201,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/tay-street/
+Waihi Beach,waihi-beach,Bay of Plenty,Western Bay of Plenty,BEACH,-37.397,175.941,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/waihi-beach/
+Whakatane Heads,whakatane-heads,Bay of Plenty,Whakatane,RIVER_MOUTH,-37.94,177.009,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/bay-of-plenty/whakatane-heads/
+Back Beach,back-beach,Taranaki,New Plymouth,BEACH,-39.069,174.017,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/back-beach/
+Fitzroy,fitzroy,Taranaki,New Plymouth,BEACH,-39.046,174.097,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/fitzroy/
+Oakura Beach,oakura-beach,Taranaki,Oakura,BEACH,-39.114,173.949,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/oakura-beach/
+Opunake Beach,opunake-beach,Taranaki,Opunake,BEACH,-39.459,173.856,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/opunake-beach/
+Stent Road,stent-road,Taranaki,Surf Highway 45,REEF,-39.221,173.778,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/stent-road/
+Weld Road,weld-road,Taranaki,Surf Highway 45,REEF,-39.118,173.923,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/weld-road/
+Waitara,waitara,Taranaki,Waitara,RIVER_MOUTH,-38.987,174.23,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/waitara/
+Waiwhakaiho,waiwhakaiho,Taranaki,New Plymouth,RIVER_MOUTH,-39.035,174.107,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/taranaki/waiwhakaiho/
+Awatoto,awatoto,Hawke's Bay,Napier,RIVER_MOUTH,-39.566,176.929,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/awatoto/
+Haumoana,haumoana,Hawke's Bay,Hastings Coast,RIVER_MOUTH,-39.598,176.948,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/haumoana/
+Mahanga Beach,mahanga-beach,Hawke's Bay,Mahia,BEACH,-39.019,177.889,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/mahanga-beach/
+Mahia Reef,mahia-reef,Hawke's Bay,Mahia,REEF,-39.087,177.864,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/mahia-reef/
+Te Awanga,te-awanga,Hawke's Bay,Hastings Coast,REEF,-39.632,176.982,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/te-awanga/
+Waimarama Beach,waimarama-beach,Hawke's Bay,Hastings Coast,BEACH,-39.827,177.0,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/hawkes-bay/waimarama-beach/
+Castlepoint Beach,castlepoint-beach,Wairarapa,Castlepoint,BEACH,-40.9,176.224,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wairarapa/castlepoint-beach/
+Lake Ferry,lake-ferry,Wairarapa,Palliser Bay,RIVER_MOUTH,-41.398,175.14,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wairarapa/lake-ferry/
+Riversdale Beach,riversdale-beach,Wairarapa,Masterton Coast,BEACH,-41.089,176.076,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wairarapa/riversdale-beach/
+Tora,tora,Wairarapa,Tora Coast,REEF,-41.515,175.507,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wairarapa/tora/
+White Rock Point,white-rock-point,Wairarapa,Palliser Bay,POINT,-41.57,175.424,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wairarapa/white-rock-point/
+Airport Reef,airport-reef,Wellington,Wellington South Coast,REEF,-41.337,174.806,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wellington/airport-reef/
+Houghton Bay,houghton-bay,Wellington,Wellington South Coast,REEF,-41.343,174.785,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wellington/houghton-bay/
+Lyall Bay,lyall-bay,Wellington,Wellington South Coast,BEACH,-41.329,174.799,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wellington/lyall-bay/
+Titahi Bay,titahi-bay,Wellington,Porirua,BEACH,-41.105,174.834,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wellington/titahi-bay/
+Waikanae,waikanae-wellington,Wellington,Kapiti Coast,BEACH,-40.862,175.019,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/wellington/waikanae/
+Whites Bay,whites-bay,Marlborough,Marlborough Sounds Coast,BEACH,-41.387,174.058,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/marlborough/whites-bay/
+Robin Hood Bay,robin-hood-bay,Marlborough,Marlborough Sounds Coast,BEACH,-41.357,174.073,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/marlborough/robin-hood-bay/
+Wharariki Beach,wharariki-beach,Tasman,Golden Bay,BEACH,-40.503,172.667,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/tasman/wharariki-beach/
+Blaketown,blaketown,West Coast,Greymouth,RIVER_MOUTH,-42.442,171.192,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/west-coast/blaketown/
+Punakaiki Beach,punakaiki-beach,West Coast,Buller,BEACH,-42.11,171.33,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/west-coast/punakaiki-beach/
+Strongman,strongman,West Coast,Grey District,BEACH,-42.349,171.255,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/west-coast/strongman/
+Tauranga Bay,tauranga-bay-west-coast,West Coast,Buller,BEACH,-41.772,171.457,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/west-coast/tauranga-bay/
+Westport Breakwater,westport-breakwater,West Coast,Westport,RIVER_MOUTH,-41.728,171.588,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/west-coast/westport-breakwater/
+Clarence,clarence,Kaikoura,Clarence,RIVER_MOUTH,-42.169,173.94,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/kaikoura/clarence/
+Mangamaunu,mangamaunu,Kaikoura,Kaikoura Coast,POINT,-42.304,173.75,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/kaikoura/mangamaunu/
+Meatworks,meatworks,Kaikoura,Kaikoura Coast,REEF,-42.32,173.75,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/kaikoura/meatworks/
+Oaro,oaro,Kaikoura,Oaro,BEACH,-42.509,173.51,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/kaikoura/oaro/
+Gore Bay,gore-bay,Canterbury,Hurunui Coast,BEACH,-42.863,173.311,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/canterbury/gore-bay/
+New Brighton,new-brighton,Canterbury,Christchurch,BEACH,-43.506,172.735,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/canterbury/new-brighton/
+Sumner Bar,sumner-bar,Canterbury,Christchurch,RIVER_MOUTH,-43.563,172.752,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/canterbury/sumner-bar/
+Taylors Mistake,taylors-mistake,Canterbury,Christchurch,BEACH,-43.582,172.778,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/canterbury/taylors-mistake/
+Aramoana,aramoana,Otago,Dunedin,RIVER_MOUTH,-45.775,170.71,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/otago/aramoana/
+St Clair,st-clair,Otago,Dunedin,BEACH,-45.912,170.49,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/otago/st-clair/
+Karitane,karitane,Otago,Waikouaiti Coast,RIVER_MOUTH,-45.638,170.668,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/otago/karitane/
+Colac Bay,colac-bay,Southland,Foveaux Coast,BEACH,-46.365,167.885,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/southland/colac-bay/
+Curio Bay,curio-bay,Southland,Catlins,BEACH,-46.66,169.106,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/southland/curio-bay/
+Purakaunui (PK) Bay,purakaunui-pk-bay,Southland,Catlins,BEACH,-46.543,169.617,,,True,Surf Seeker NZ,https://surfseeker.nz/surf_breaks/southland/purakaunui-pk-bay/

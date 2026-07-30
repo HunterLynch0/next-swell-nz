@@ -11,6 +11,8 @@ export interface SpotFeatureProperties {
   slug: string
   name: string
   region: string
+  subregion: string | null
+  breakType: DisplaySpot['breakType'] | null
   spotType: DisplaySpot['spotType']
   visibility: DisplaySpot['visibility']
   selected: boolean
@@ -40,6 +42,8 @@ export function buildSpotFeatureCollection(
         slug: spot.slug,
         name: spot.name,
         region: spot.region,
+        subregion: spot.subregion ?? null,
+        breakType: spot.breakType ?? null,
         spotType: spot.spotType,
         visibility: spot.visibility,
         selected: spot.id === selectedSpotId,

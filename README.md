@@ -71,9 +71,87 @@ Flyway owns all schema creation:
 - `V4` creates `user_favourite`.
 - `V5` adds private spot ownership, update timestamps, ownership/privacy
   constraints, and cascading user deletion.
+- `V6` adds nullable known-spot metadata and forecast-coordinate fields, then
+  imports the curated starter dataset with conflict-safe inserts.
 
 Hibernate remains configured with `ddl-auto=validate`; it never creates or
 updates the schema.
+
+### Known-spot starter dataset
+
+The reviewed source file is
+`backend/src/main/resources/data/nz-known-surf-spots.csv`. It contains 100
+starter records for publicly documented New Zealand surf breaks. Its fields
+are:
+
+| Field | Meaning |
+| --- | --- |
+| `name` | Display name |
+| `slug` | Stable unique import key |
+| `region` | Broad New Zealand region |
+| `subregion` | Optional local area |
+| `break_type` | `BEACH`, `POINT`, `REEF`, `RIVER_MOUTH`, or `OTHER` |
+| `latitude`, `longitude` | Approximate marker coordinate |
+| `forecast_latitude`, `forecast_longitude` | Optional complete forecast-coordinate pair |
+| `public_access` | Import classification; every supplied row is `true` |
+| `source_name`, `source_reference` | Internal provenance metadata, not returned by the public API |
+
+The CSV is a reviewed input artifact, not a startup data source. During
+development it was parsed as UTF-8 and all headers, required values, slugs,
+coordinate ranges, booleans, break types, and forecast-coordinate pairs were
+validated. The resulting `V6__import_known_surf_spots.sql` contains explicit
+inserts. Each row is stored as ownerless `KNOWN`/`PUBLIC`; the existing
+type/visibility/ownership constraint is the public-access boundary, so there is
+no redundant `public_access` database column.
+
+Slugs must remain stable and unique. `ON CONFLICT (slug) DO NOTHING` preserves
+an existing row and its ID rather than overwriting it. Six CSV slugs already
+exist in `V2` (`lyall-bay`, `manu-bay`, `muriwai`, `new-brighton`, `piha`, and
+`st-clair`), so a database with V2 receives 94 new rows and retains those six
+existing records unchanged. Flyway can therefore apply V6 without deleting
+private spots, favourites, owners, or sequence state.
+
+To run the migration locally, start the backend normally:
+
+```sh
+cd backend
+set -a
+source ../.env
+set +a
+./gradlew bootRun
+```
+
+Then verify the public result:
+
+```sh
+curl http://localhost:8080/api/spots
+
+psql "$DB_URL" -c "
+  SELECT count(*)
+  FROM surf_spot
+  WHERE spot_type = 'KNOWN' AND visibility = 'PUBLIC';
+"
+```
+
+JDBC-formatted `DB_URL` values may need to be converted to a normal PostgreSQL
+connection URL when using `psql`.
+
+Applied migrations are immutable. To correct an approximate coordinate after
+review, create a later versioned migration (for example V7); never edit V6:
+
+```sql
+UPDATE surf_spot
+SET latitude = ...,
+    longitude = ...
+WHERE slug = 'example-slug';
+```
+
+Later CSV edits are not imported automatically.
+
+This dataset is a starter collection, not a complete directory. Marker
+coordinates are approximate, and inclusion does not guarantee public road or
+land access. Respect private property, local rules, rāhui, and closures. The
+map and forecast are not substitutes for marine-safety judgement.
 
 ## Start the backend
 
@@ -211,7 +289,10 @@ GET /api/users/me/spots/{spotId}/forecast
 The public path resolves only `KNOWN/PUBLIC` records. The private path derives
 the owner from the JWT and returns the same 404 for missing and non-owned
 records. Coordinates always come from the authorized database spot; the browser
-cannot submit arbitrary provider coordinates.
+cannot submit arbitrary provider coordinates. When both optional forecast
+coordinates are stored they are used together for the provider/cache lookup.
+Otherwise the complete marker latitude/longitude pair is used. One forecast
+coordinate is never combined with one marker coordinate.
 
 The backend uses Spring Boot's configured imperative `RestClient.Builder` to
 call:
@@ -285,7 +366,8 @@ the developer’s PostgreSQL instance.
 - There is no tide integration, calculated surf rating, or AI forecast summary.
 - Forecasts are not persisted and are fetched on demand behind a short-lived
   in-memory cache.
-- Seed coordinates require production review.
+- Starter known-spot coordinates require production review through later
+  versioned correction migrations.
 - Production use of LINZ Basemaps requires an appropriate API key policy,
   domain restrictions where available, attribution compliance, and monitoring
   against the provider's usage limits.

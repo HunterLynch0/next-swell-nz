@@ -7,6 +7,8 @@ const knownSpot: DisplaySpot = {
   slug: 'piha',
   name: 'Piha',
   region: 'Auckland',
+  subregion: 'West Auckland',
+  breakType: 'BEACH',
   latitude: -36.955,
   longitude: 174.469,
   spotType: 'KNOWN',
@@ -43,6 +45,8 @@ describe('spot GeoJSON', () => {
       properties: {
         id: knownSpot.id,
         slug: knownSpot.slug,
+        subregion: 'West Auckland',
+        breakType: 'BEACH',
         spotType: 'KNOWN',
         visibility: 'PUBLIC',
         selected: false,
@@ -62,6 +66,32 @@ describe('spot GeoJSON', () => {
         visibility: 'PRIVATE',
         selected: true,
         rating: null,
+      },
+    })
+  })
+
+  it('converts at least 100 known spots into one GeoJSON collection', () => {
+    const knownSpots = Array.from({ length: 100 }, (_, index) => ({
+      ...knownSpot,
+      id: index + 1,
+      slug: `known-spot-${index + 1}`,
+      name: `Known Spot ${index + 1}`,
+      latitude: -34 - index * 0.1,
+      longitude: 166 + index * 0.1,
+    }))
+
+    const data = buildSpotFeatureCollection(knownSpots, 73)
+
+    expect(data.features).toHaveLength(100)
+    expect(data.features[72]).toMatchObject({
+      id: 73,
+      geometry: {
+        coordinates: [173.2, -41.2],
+      },
+      properties: {
+        spotType: 'KNOWN',
+        visibility: 'PUBLIC',
+        selected: true,
       },
     })
   })

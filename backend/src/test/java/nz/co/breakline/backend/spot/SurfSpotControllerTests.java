@@ -39,8 +39,13 @@ class SurfSpotControllerTests {
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].slug").value("manu-bay"))
                 .andExpect(jsonPath("$[0].name").value("Manu Bay"))
+                .andExpect(jsonPath("$[0].region").value("Waikato"))
+                .andExpect(jsonPath("$[0].subregion").value("Raglan"))
+                .andExpect(jsonPath("$[0].breakType").value("POINT"))
                 .andExpect(jsonPath("$[0].spotType").value("KNOWN"))
-                .andExpect(jsonPath("$[0].visibility").value("PUBLIC"));
+                .andExpect(jsonPath("$[0].visibility").value("PUBLIC"))
+                .andExpect(jsonPath("$[0].sourceName").doesNotExist())
+                .andExpect(jsonPath("$[0].sourceReference").doesNotExist());
     }
 
     @Test
@@ -71,6 +76,8 @@ class SurfSpotControllerTests {
                 "manu-bay",
                 "Manu Bay",
                 "Waikato",
+                "Raglan",
+                BreakType.POINT,
                 -37.825,
                 174.798,
                 SpotType.KNOWN,

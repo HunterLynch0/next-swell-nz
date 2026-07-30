@@ -42,6 +42,14 @@ public class SurfSpot {
     @Column(nullable = false, length = 150)
     private String region;
 
+    @Size(max = 150)
+    @Column(length = 150)
+    private String subregion;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "break_type", length = 30)
+    private BreakType breakType;
+
     @NotNull
     @DecimalMin("-90.0")
     @DecimalMax("90.0")
@@ -53,6 +61,16 @@ public class SurfSpot {
     @DecimalMax("180.0")
     @Column(nullable = false)
     private Double longitude;
+
+    @DecimalMin("-90.0")
+    @DecimalMax("90.0")
+    @Column(name = "forecast_latitude")
+    private Double forecastLatitude;
+
+    @DecimalMin("-180.0")
+    @DecimalMax("180.0")
+    @Column(name = "forecast_longitude")
+    private Double forecastLongitude;
 
     @NotNull
     @Enumerated(EnumType.STRING)
@@ -75,6 +93,14 @@ public class SurfSpot {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_user_id")
     private AppUser createdBy;
+
+    @Size(max = 200)
+    @Column(name = "source_name", length = 200)
+    private String sourceName;
+
+    @Size(max = 1000)
+    @Column(name = "source_reference", length = 1000)
+    private String sourceReference;
 
     protected SurfSpot() {
     }
@@ -122,13 +148,19 @@ public class SurfSpot {
         this.slug = slug;
         this.name = name;
         this.region = region;
+        this.subregion = null;
+        this.breakType = null;
         this.latitude = latitude;
         this.longitude = longitude;
+        this.forecastLatitude = null;
+        this.forecastLongitude = null;
         this.spotType = spotType;
         this.visibility = visibility;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
         this.createdBy = createdBy;
+        this.sourceName = null;
+        this.sourceReference = null;
     }
 
     static SurfSpot privateUserSpot(
@@ -185,12 +217,28 @@ public class SurfSpot {
         return region;
     }
 
+    public String getSubregion() {
+        return subregion;
+    }
+
+    public BreakType getBreakType() {
+        return breakType;
+    }
+
     public Double getLatitude() {
         return latitude;
     }
 
     public Double getLongitude() {
         return longitude;
+    }
+
+    public Double getForecastLatitude() {
+        return forecastLatitude;
+    }
+
+    public Double getForecastLongitude() {
+        return forecastLongitude;
     }
 
     public SpotType getSpotType() {
@@ -211,5 +259,13 @@ public class SurfSpot {
 
     public AppUser getCreatedBy() {
         return createdBy;
+    }
+
+    public String getSourceName() {
+        return sourceName;
+    }
+
+    public String getSourceReference() {
+        return sourceReference;
     }
 }

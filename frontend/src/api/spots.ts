@@ -1,4 +1,9 @@
-import type { SpotType, SpotVisibility, SurfSpot } from '../features/spots/types'
+import type {
+  BreakType,
+  SpotType,
+  SpotVisibility,
+  SurfSpot,
+} from '../features/spots/types'
 import { apiFetch } from './client'
 
 function isSpotType(value: unknown): value is SpotType {
@@ -7,6 +12,16 @@ function isSpotType(value: unknown): value is SpotType {
 
 function isSpotVisibility(value: unknown): value is SpotVisibility {
   return value === 'PUBLIC' || value === 'PRIVATE'
+}
+
+function isBreakType(value: unknown): value is BreakType {
+  return (
+    value === 'BEACH' ||
+    value === 'POINT' ||
+    value === 'REEF' ||
+    value === 'RIVER_MOUTH' ||
+    value === 'OTHER'
+  )
 }
 
 export function isSurfSpot(value: unknown): value is SurfSpot {
@@ -24,6 +39,12 @@ export function isSurfSpot(value: unknown): value is SurfSpot {
     typeof value.name === 'string' &&
     'region' in value &&
     typeof value.region === 'string' &&
+    (!('subregion' in value) ||
+      value.subregion === null ||
+      typeof value.subregion === 'string') &&
+    (!('breakType' in value) ||
+      value.breakType === null ||
+      isBreakType(value.breakType)) &&
     'latitude' in value &&
     typeof value.latitude === 'number' &&
     Number.isFinite(value.latitude) &&

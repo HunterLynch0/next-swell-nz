@@ -10,6 +10,8 @@ const SPOT: DisplaySpot = {
   slug: 'manu-bay',
   name: 'Manu Bay',
   region: 'Waikato',
+  subregion: 'Raglan',
+  breakType: 'POINT',
   latitude: -37.825,
   longitude: 174.798,
   spotType: 'KNOWN',
@@ -71,6 +73,32 @@ function renderDetails(
 afterEach(cleanup)
 
 describe('SpotDetails live forecast', () => {
+  it('shows known-spot region, subregion and a readable break type', () => {
+    renderDetails()
+
+    expect(screen.getAllByText('Waikato').length).toBeGreaterThan(0)
+    expect(screen.getByText('Raglan')).toBeInTheDocument()
+    expect(screen.getByText('Point')).toBeInTheDocument()
+    expect(screen.queryByText('POINT')).not.toBeInTheDocument()
+  })
+
+  it('safely omits missing optional known-spot metadata', () => {
+    render(
+      <SpotDetails
+        forecastState="success"
+        isStarred={false}
+        onClose={() => undefined}
+        onRetryForecast={() => undefined}
+        onToggleStarred={() => undefined}
+        spot={{ ...SPOT, subregion: null, breakType: null }}
+      />,
+    )
+
+    expect(screen.queryByText('Subregion')).not.toBeInTheDocument()
+    expect(screen.queryByText('Break type')).not.toBeInTheDocument()
+    expect(screen.queryByText('undefined')).not.toBeInTheDocument()
+  })
+
   it('renders distinct live wave, swell and wind values plus 24 hours', () => {
     renderDetails({ data: forecast() })
 

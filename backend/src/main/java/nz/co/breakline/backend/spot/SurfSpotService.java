@@ -40,6 +40,8 @@ public class SurfSpotService {
                 spot.getSlug(),
                 spot.getName(),
                 spot.getRegion(),
+                spot.getSubregion(),
+                spot.getBreakType(),
                 spot.getLatitude(),
                 spot.getLongitude(),
                 spot.getSpotType(),

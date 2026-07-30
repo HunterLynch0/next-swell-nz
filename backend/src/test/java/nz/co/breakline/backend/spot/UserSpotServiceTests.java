@@ -77,6 +77,10 @@ class UserSpotServiceTests {
         assertThat(saved.getVisibility()).isEqualTo(SpotVisibility.PRIVATE);
         assertThat(saved.getName()).isEqualTo("Secret Reef");
         assertThat(saved.getRegion()).isEmpty();
+        assertThat(saved.getSubregion()).isNull();
+        assertThat(saved.getBreakType()).isNull();
+        assertThat(saved.getForecastLatitude()).isNull();
+        assertThat(saved.getForecastLongitude()).isNull();
         assertThat(saved.getSlug()).matches("secret-reef-[a-f0-9]{8}");
         assertThat(response.createdAt()).isEqualTo(response.updatedAt());
     }
@@ -194,6 +198,25 @@ class UserSpotServiceTests {
                 new UserSpotUpdateRequest("Stolen name", null, null, null)
         )).isInstanceOf(SurfSpotNotFoundException.class);
         verify(spotRepository, never()).save(any());
+    }
+
+    @Test
+    void importedKnownSpotCannotBeUpdatedThroughPrivateSpotService() {
+        when(userRepository.existsById(11L)).thenReturn(true);
+        when(spotRepository.findByIdAndCreatedBy_IdAndSpotType(
+                101L,
+                11L,
+                SpotType.USER_CREATED
+        )).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateSpot(
+                "11",
+                101L,
+                new UserSpotUpdateRequest("Renamed", null, null, null)
+        )).isInstanceOf(SurfSpotNotFoundException.class);
+
+        verify(spotRepository, never()).saveAndFlush(any());
+        verify(spotRepository, never()).delete(any());
     }
 
     private static SurfSpot privateSpot(Long id, AppUser owner) {

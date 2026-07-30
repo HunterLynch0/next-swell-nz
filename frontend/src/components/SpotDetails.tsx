@@ -8,6 +8,7 @@ import type {
   ForecastHour,
   SurfForecast,
 } from '../features/forecast/types'
+import { formatBreakType } from '../features/spots/breakType'
 import type { DisplaySpot, UserSpot } from '../features/spots/types'
 import { StarButton } from './StarButton'
 
@@ -430,6 +431,21 @@ export function SpotDetails({
           <DetailItem label="Visibility" value="Private" />
           <DetailItem label="Latitude" value={spot.latitude.toFixed(5)} />
           <DetailItem label="Longitude" value={spot.longitude.toFixed(5)} />
+        </dl>
+      )}
+
+      {!isPrivate && (
+        <dl className="mt-5 grid grid-cols-2 gap-x-5 gap-y-4 border-y border-white/10 py-4">
+          <DetailItem label="Region" value={spot.region} />
+          {spot.subregion && (
+            <DetailItem label="Subregion" value={spot.subregion} />
+          )}
+          {spot.breakType && (
+            <DetailItem
+              label="Break type"
+              value={formatBreakType(spot.breakType)}
+            />
+          )}
         </dl>
       )}
 
