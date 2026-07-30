@@ -2,6 +2,7 @@ package nz.co.breakline.backend.auth;
 
 import nz.co.breakline.backend.spot.ApiErrorResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,6 +28,15 @@ public class AuthenticationExceptionHandler {
                 "VALIDATION_FAILED",
                 "Request validation failed",
                 fields
+        );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiErrorResponse handleMalformedRequest() {
+        return new ApiErrorResponse(
+                "MALFORMED_REQUEST",
+                "Request body could not be read"
         );
     }
 

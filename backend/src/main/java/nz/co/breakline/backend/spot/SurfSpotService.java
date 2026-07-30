@@ -25,7 +25,11 @@ public class SurfSpotService {
     }
 
     public SurfSpotResponse getPublicSpot(Long id) {
-        return repository.findByIdAndVisibility(id, SpotVisibility.PUBLIC)
+        return repository.findByIdAndSpotTypeAndVisibility(
+                        id,
+                        SpotType.KNOWN,
+                        SpotVisibility.PUBLIC
+                )
                 .map(SurfSpotService::toResponse)
                 .orElseThrow(() -> new SurfSpotNotFoundException(id));
     }

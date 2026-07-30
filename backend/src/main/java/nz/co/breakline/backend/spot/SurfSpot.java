@@ -7,12 +7,16 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import nz.co.breakline.backend.auth.AppUser;
 
 import java.time.OffsetDateTime;
 
@@ -34,7 +38,6 @@ public class SurfSpot {
     @Column(nullable = false, length = 150)
     private String name;
 
-    @NotBlank
     @Size(max = 150)
     @Column(nullable = false, length = 150)
     private String region;
@@ -65,6 +68,14 @@ public class SurfSpot {
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
 
+    @NotNull
+    @Column(name = "updated_at", nullable = false)
+    private OffsetDateTime updatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "created_by_user_id")
+    private AppUser createdBy;
+
     protected SurfSpot() {
     }
 
@@ -79,6 +90,34 @@ public class SurfSpot {
             SpotVisibility visibility,
             OffsetDateTime createdAt
     ) {
+        this(
+                id,
+                slug,
+                name,
+                region,
+                latitude,
+                longitude,
+                spotType,
+                visibility,
+                createdAt,
+                createdAt,
+                null
+        );
+    }
+
+    SurfSpot(
+            Long id,
+            String slug,
+            String name,
+            String region,
+            Double latitude,
+            Double longitude,
+            SpotType spotType,
+            SpotVisibility visibility,
+            OffsetDateTime createdAt,
+            OffsetDateTime updatedAt,
+            AppUser createdBy
+    ) {
         this.id = id;
         this.slug = slug;
         this.name = name;
@@ -88,6 +127,46 @@ public class SurfSpot {
         this.spotType = spotType;
         this.visibility = visibility;
         this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+        this.createdBy = createdBy;
+    }
+
+    static SurfSpot privateUserSpot(
+            String slug,
+            String name,
+            String region,
+            Double latitude,
+            Double longitude,
+            OffsetDateTime timestamp,
+            AppUser owner
+    ) {
+        return new SurfSpot(
+                null,
+                slug,
+                name,
+                region,
+                latitude,
+                longitude,
+                SpotType.USER_CREATED,
+                SpotVisibility.PRIVATE,
+                timestamp,
+                timestamp,
+                owner
+        );
+    }
+
+    void updatePrivateDetails(
+            String name,
+            String region,
+            Double latitude,
+            Double longitude,
+            OffsetDateTime timestamp
+    ) {
+        this.name = name;
+        this.region = region;
+        this.latitude = latitude;
+        this.longitude = longitude;
+        this.updatedAt = timestamp;
     }
 
     public Long getId() {
@@ -120,5 +199,17 @@ public class SurfSpot {
 
     public SpotVisibility getVisibility() {
         return visibility;
+    }
+
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public AppUser getCreatedBy() {
+        return createdBy;
     }
 }

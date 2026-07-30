@@ -1,16 +1,25 @@
 import { useMemo, useState } from 'react'
-import type { SurfSpotWithConditions } from '../features/spots/types'
+import type {
+  DisplaySpot,
+  SurfSpotWithConditions,
+  UserSpot,
+} from '../features/spots/types'
 import { StarButton } from './StarButton'
 
 interface SidebarProps {
   spots: readonly SurfSpotWithConditions[]
+  userSpots: readonly UserSpot[]
+  isAuthenticated: boolean
+  userSpotsState: 'loading' | 'error' | 'success'
   selectedSpotId: number | null
   starredSpotIds: ReadonlySet<number>
   knownSpotsEmptyMessage: string
   isOpen: boolean
-  onSelectSpot: (spot: SurfSpotWithConditions) => void
+  onSelectSpot: (spot: DisplaySpot) => void
   onToggleStarred: (spotId: number) => void
   onToggleOpen: () => void
+  onAddSpot: () => void
+  onRetryUserSpots: () => void
 }
 
 interface SpotListProps {
@@ -80,8 +89,64 @@ function SpotList({
   )
 }
 
+interface UserSpotListProps {
+  spots: readonly UserSpot[]
+  selectedSpotId: number | null
+  emptyMessage: string
+  onSelectSpot: (spot: UserSpot) => void
+}
+
+function UserSpotList({
+  spots,
+  selectedSpotId,
+  emptyMessage,
+  onSelectSpot,
+}: UserSpotListProps) {
+  if (spots.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-white/10 px-3 py-4 text-center text-xs text-slate-500">
+        {emptyMessage}
+      </p>
+    )
+  }
+
+  return (
+    <ul className="space-y-1.5">
+      {spots.map((spot) => {
+        const isSelected = selectedSpotId === spot.id
+
+        return (
+          <li key={spot.id}>
+            <button
+              aria-current={isSelected ? 'true' : undefined}
+              className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
+                isSelected
+                  ? 'border-violet-300/40 bg-violet-300/10'
+                  : 'border-transparent hover:border-white/10 hover:bg-white/5'
+              }`}
+              onClick={() => onSelectSpot(spot)}
+              type="button"
+            >
+              <span className="block truncate text-sm font-medium text-slate-100">
+                {spot.name}
+              </span>
+              <span className="mt-0.5 flex items-center justify-between gap-2 text-xs text-slate-400">
+                <span className="truncate">{spot.region || 'No region'}</span>
+                <span className="shrink-0 text-violet-300">Private</span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export function Sidebar({
   spots,
+  userSpots,
+  isAuthenticated,
+  userSpotsState,
   selectedSpotId,
   starredSpotIds,
   knownSpotsEmptyMessage,
@@ -89,6 +154,8 @@ export function Sidebar({
   onSelectSpot,
   onToggleStarred,
   onToggleOpen,
+  onAddSpot,
+  onRetryUserSpots,
 }: SidebarProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase()
@@ -104,6 +171,13 @@ export function Sidebar({
   const starredSpots = useMemo(
     () => spots.filter((spot) => starredSpotIds.has(spot.id)),
     [spots, starredSpotIds],
+  )
+  const filteredUserSpots = useMemo(
+    () =>
+      userSpots.filter((spot) =>
+        `${spot.name} ${spot.region}`.toLocaleLowerCase().includes(normalizedSearch),
+      ),
+    [normalizedSearch, userSpots],
   )
 
   return (
@@ -229,6 +303,49 @@ export function Sidebar({
               />
             </section>
 
+            {isAuthenticated && (
+              <section aria-labelledby="my-spots-heading" className="mt-7">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <h2
+                    className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400"
+                    id="my-spots-heading"
+                  >
+                    My Spots
+                  </h2>
+                  <span className="text-xs text-slate-600">
+                    {filteredUserSpots.length}
+                  </span>
+                </div>
+                {userSpotsState === 'error' ? (
+                  <div className="rounded-xl border border-rose-300/15 p-3 text-center">
+                    <p className="text-xs text-rose-200">
+                      Your private spots are unavailable.
+                    </p>
+                    <button
+                      className="mt-2 text-xs font-medium text-cyan-300 hover:text-cyan-200"
+                      onClick={onRetryUserSpots}
+                      type="button"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : (
+                  <UserSpotList
+                    emptyMessage={
+                      userSpotsState === 'loading'
+                        ? 'Loading your private spots…'
+                        : normalizedSearch === ''
+                          ? 'No private spots yet.'
+                          : 'No private spots match that search.'
+                    }
+                    onSelectSpot={onSelectSpot}
+                    selectedSpotId={selectedSpotId}
+                    spots={filteredUserSpots}
+                  />
+                )}
+              </section>
+            )}
+
             <section aria-labelledby="known-spots-heading" className="mt-7">
               <div className="mb-2.5 flex items-center justify-between">
                 <h2
@@ -252,6 +369,14 @@ export function Sidebar({
                 starredSpotIds={starredSpotIds}
               />
             </section>
+
+            <button
+              className="mt-7 w-full rounded-xl border border-cyan-200/25 bg-cyan-300/10 px-4 py-3 text-sm font-semibold text-cyan-100 transition hover:bg-cyan-300/15"
+              onClick={onAddSpot}
+              type="button"
+            >
+              Add private spot
+            </button>
           </div>
         )}
       </aside>

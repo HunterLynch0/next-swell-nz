@@ -30,6 +30,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [token, setToken] = useState<string | null>(() => readAccessToken())
   const [user, setUser] = useState<AuthenticatedUser | null>(null)
   const [isRestoring, setIsRestoring] = useState(token !== null)
+  const [isAuthPanelOpen, setIsAuthPanelOpen] = useState(false)
 
   useEffect(() => {
     if (token === null || user !== null) {
@@ -68,6 +69,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       setToken(accessToken)
       setUser(authenticatedUser)
       setIsRestoring(false)
+      setIsAuthPanelOpen(false)
     },
     [],
   )
@@ -94,10 +96,32 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setUser(null)
     setIsRestoring(false)
   }, [])
+  const openAuthPanel = useCallback(() => setIsAuthPanelOpen(true), [])
+  const closeAuthPanel = useCallback(() => setIsAuthPanelOpen(false), [])
 
   const value = useMemo(
-    () => ({ user, token, isRestoring, login, register, logout }),
-    [isRestoring, login, logout, register, token, user],
+    () => ({
+      user,
+      token,
+      isRestoring,
+      isAuthPanelOpen,
+      login,
+      register,
+      logout,
+      openAuthPanel,
+      closeAuthPanel,
+    }),
+    [
+      closeAuthPanel,
+      isAuthPanelOpen,
+      isRestoring,
+      login,
+      logout,
+      openAuthPanel,
+      register,
+      token,
+      user,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Map as MapLibreMap, Marker } from 'maplibre-gl'
-import type { SurfSpotWithConditions } from '../spots/types'
+import type { DisplaySpot } from '../spots/types'
 import {
   DEMO_MAP_STYLE_URL,
   NEW_ZEALAND_MAP_VIEW,
@@ -12,10 +12,16 @@ import {
 maplibregl.setWorkerUrl(mapLibreWorkerUrl)
 
 interface SurfMapProps {
-  spots: readonly SurfSpotWithConditions[]
-  selectedSpot: SurfSpotWithConditions | null
+  spots: readonly DisplaySpot[]
+  selectedSpot: DisplaySpot | null
   sidebarOpen: boolean
-  onSelectSpot: (spot: SurfSpotWithConditions) => void
+  placementMode: boolean
+  pendingLocation: { latitude: number; longitude: number } | null
+  onSelectSpot: (spot: DisplaySpot) => void
+  onPlacementSelect: (location: {
+    latitude: number
+    longitude: number
+  }) => void
 }
 
 interface MarkerBinding {
@@ -26,13 +32,19 @@ interface MarkerBinding {
 
 function createSpotMarker(
   map: MapLibreMap,
-  spot: SurfSpotWithConditions,
+  spot: DisplaySpot,
   isSelected: boolean,
-  onSelectSpot: (spot: SurfSpotWithConditions) => void,
+  onSelectSpot: (spot: DisplaySpot) => void,
 ): MarkerBinding {
   const element = document.createElement('button')
   element.type = 'button'
-  element.className = `surf-marker${isSelected ? ' surf-marker--selected' : ''}`
+  element.className = [
+    'surf-marker',
+    spot.spotType === 'USER_CREATED' ? 'surf-marker--private' : '',
+    isSelected ? 'surf-marker--selected' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   element.setAttribute('aria-label', `Select ${spot.name}`)
   element.title = `${spot.name}, ${spot.region}`
 
@@ -61,7 +73,10 @@ export function SurfMap({
   spots,
   selectedSpot,
   sidebarOpen,
+  placementMode,
+  pendingLocation,
   onSelectSpot,
+  onPlacementSelect,
 }: SurfMapProps) {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
@@ -185,6 +200,51 @@ export function SurfMap({
   }, [isLoading, onSelectSpot, selectedSpot?.id, spots])
 
   useEffect(() => {
+    const map = mapRef.current
+
+    if (map === null || !placementMode) {
+      return
+    }
+
+    const canvas = map.getCanvas()
+    const previousCursor = canvas.style.cursor
+    canvas.style.cursor = 'crosshair'
+
+    const handleMapClick = (event: maplibregl.MapMouseEvent) => {
+      onPlacementSelect({
+        latitude: event.lngLat.lat,
+        longitude: event.lngLat.lng,
+      })
+    }
+
+    map.on('click', handleMapClick)
+
+    return () => {
+      map.off('click', handleMapClick)
+      canvas.style.cursor = previousCursor
+    }
+  }, [isLoading, onPlacementSelect, placementMode])
+
+  useEffect(() => {
+    const map = mapRef.current
+
+    if (map === null || pendingLocation === null) {
+      return
+    }
+
+    const element = document.createElement('div')
+    element.className = 'surf-marker surf-marker--pending'
+    element.setAttribute('aria-label', 'Pending private surf spot location')
+    const marker = new maplibregl.Marker({ element, anchor: 'center' })
+      .setLngLat([pendingLocation.longitude, pendingLocation.latitude])
+      .addTo(map)
+
+    return () => {
+      marker.remove()
+    }
+  }, [isLoading, pendingLocation])
+
+  useEffect(() => {
     if (selectedSpot === null) {
       return
     }
@@ -217,6 +277,15 @@ export function SurfMap({
       className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-cyan-950"
     >
       <div className="surf-map-container" ref={mapContainerRef} />
+
+      {placementMode && pendingLocation === null && (
+        <div
+          className="pointer-events-none absolute inset-x-4 top-20 z-10 mx-auto max-w-sm rounded-xl border border-violet-200/25 bg-slate-950/92 px-4 py-3 text-center text-sm text-violet-100 shadow-xl"
+          role="status"
+        >
+          Click the map to place your private spot. Press Escape to cancel.
+        </div>
+      )}
 
       {isLoading && !error && (
         <div

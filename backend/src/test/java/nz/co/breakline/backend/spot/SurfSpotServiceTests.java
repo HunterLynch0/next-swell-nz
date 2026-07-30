@@ -56,7 +56,11 @@ class SurfSpotServiceTests {
     @Test
     void returnsSinglePublicSpot() {
         SurfSpot piha = spot(2L, "piha", "Piha", SpotVisibility.PUBLIC);
-        when(repository.findByIdAndVisibility(2L, SpotVisibility.PUBLIC))
+        when(repository.findByIdAndSpotTypeAndVisibility(
+                2L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        ))
                 .thenReturn(Optional.of(piha));
 
         SurfSpotResponse result = service.getPublicSpot(2L);
@@ -67,13 +71,22 @@ class SurfSpotServiceTests {
     }
 
     @Test
-    void missingPublicSpotProducesNotFoundBehaviour() {
-        when(repository.findByIdAndVisibility(99L, SpotVisibility.PUBLIC))
+    void privateOrMissingSpotProducesNotFoundBehaviour() {
+        when(repository.findByIdAndSpotTypeAndVisibility(
+                99L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        ))
                 .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getPublicSpot(99L))
                 .isInstanceOf(SurfSpotNotFoundException.class)
                 .hasMessage("Surf spot 99 was not found");
+        verify(repository).findByIdAndSpotTypeAndVisibility(
+                99L,
+                SpotType.KNOWN,
+                SpotVisibility.PUBLIC
+        );
     }
 
     private static SurfSpot spot(

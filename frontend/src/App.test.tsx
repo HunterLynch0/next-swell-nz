@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SurfSpotWithConditions } from './features/spots/types'
+import type { DisplaySpot } from './features/spots/types'
 import { AuthProvider } from './features/auth/AuthContext'
 import App from './App'
 
@@ -28,13 +28,35 @@ const API_SPOTS = [
   visibility: 'PUBLIC',
 }))
 
+const PRIVATE_SPOT = {
+  id: 31,
+  slug: 'secret-reef-a1b2c3d4',
+  name: 'Secret Reef',
+  region: 'West Coast',
+  latitude: -41.2,
+  longitude: 172.5,
+  spotType: 'USER_CREATED',
+  visibility: 'PRIVATE',
+  createdAt: '2026-07-30T00:00:00Z',
+  updatedAt: '2026-07-30T00:00:00Z',
+}
+
 vi.mock('./features/map/SurfMap', () => ({
   SurfMap: ({
     spots,
     selectedSpot,
+    placementMode,
+    pendingLocation,
+    onPlacementSelect,
   }: {
-    spots: readonly SurfSpotWithConditions[]
-    selectedSpot: SurfSpotWithConditions | null
+    spots: readonly DisplaySpot[]
+    selectedSpot: DisplaySpot | null
+    placementMode: boolean
+    pendingLocation: { latitude: number; longitude: number } | null
+    onPlacementSelect: (location: {
+      latitude: number
+      longitude: number
+    }) => void
   }) => (
     <div aria-label="Interactive New Zealand surf map">
       Map test surface with {spots.length} markers
@@ -44,6 +66,17 @@ vi.mock('./features/map/SurfMap', () => ({
         </span>
       ))}
       {selectedSpot === null ? '' : ` centred on ${selectedSpot.name}`}
+      {placementMode && (
+        <button
+          onClick={() =>
+            onPlacementSelect({ latitude: -42.1, longitude: 171.3 })
+          }
+          type="button"
+        >
+          Choose test map location
+        </button>
+      )}
+      {pendingLocation === null ? '' : ' pending private marker'}
     </div>
   ),
 }))
@@ -378,5 +411,424 @@ describe('App', () => {
         'Favourite changes could not be saved. Please try again.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('opens authentication when an anonymous user tries to add a spot', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    expect(
+      screen.queryByRole('region', { name: 'My Spots' }),
+    ).not.toBeInTheDocument()
+    await user.click(
+      await screen.findByRole('button', { name: 'Add private spot' }),
+    )
+
+    expect(
+      screen.getByRole('dialog', { name: 'Account' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Choose test map location' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('loads private spots only for the authenticated user without favourite controls', async () => {
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse([PRIVATE_SPOT]))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+
+    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+    expect(
+      await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Map test surface with 11 markers')).toBeInTheDocument()
+    expect(
+      within(mySpots).queryByRole('button', { name: 'Star Secret Reef' }),
+    ).not.toBeInTheDocument()
+    expect(localStorage.getItem('breakline-nz:private-spots')).toBeNull()
+  })
+
+  it('validates the create form before sending a private spot request', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    const fetchMock = vi.mocked(globalThis.fetch)
+    fetchMock.mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (
+        url.endsWith('/api/users/me/spots') ||
+        url.endsWith('/api/users/me/favourites')
+      ) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    await screen.findByText('Hunter')
+
+    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Choose test map location' }),
+    )
+    await user.type(screen.getByLabelText('Name'), 'A')
+    await user.click(
+      screen.getByRole('button', { name: 'Save private spot' }),
+    )
+
+    expect(
+      screen.getByText('Name must be between 2 and 150 characters.'),
+    ).toBeInTheDocument()
+    expect(
+      fetchMock.mock.calls.filter(
+        ([input, init]) =>
+          String(input).endsWith('/api/users/me/spots') &&
+          init?.method === 'POST',
+      ),
+    ).toHaveLength(0)
+  })
+
+  it('creates a private spot from a map click and selects the saved response', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    const fetchMock = vi.mocked(globalThis.fetch)
+    let privateSpots: typeof PRIVATE_SPOT[] = []
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots') && init?.method === 'POST') {
+        privateSpots = [PRIVATE_SPOT]
+        return Promise.resolve(jsonResponse(PRIVATE_SPOT, 201))
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse(privateSpots))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    await screen.findByText('Hunter')
+
+    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Choose test map location' }),
+    )
+    expect(screen.getByText(/pending private marker/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Name'), 'Secret Reef')
+    await user.type(screen.getByLabelText(/Region/), 'West Coast')
+    await user.click(
+      screen.getByRole('button', { name: 'Save private spot' }),
+    )
+
+    expect(
+      await screen.findByRole('complementary', {
+        name: 'Secret Reef private spot details',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/centred on Secret Reef/)).toBeInTheDocument()
+    const createCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).endsWith('/api/users/me/spots') &&
+        init?.method === 'POST',
+    )
+    expect(createCall).toBeDefined()
+    expect(new Headers(createCall?.[1]?.headers).get('Authorization')).toBe(
+      'Bearer signed-token',
+    )
+    expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
+      name: 'Secret Reef',
+      region: 'West Coast',
+      latitude: -42.1,
+      longitude: 171.3,
+    })
+  })
+
+  it('preserves a failed create form and Escape cancels the workflow', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots') && init?.method === 'POST') {
+        return Promise.resolve(jsonResponse({ message: 'Unavailable' }, 503))
+      }
+      if (
+        url.endsWith('/api/users/me/spots') ||
+        url.endsWith('/api/users/me/favourites')
+      ) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    await screen.findByText('Hunter')
+
+    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Choose test map location' }),
+    )
+    await user.type(screen.getByLabelText('Name'), 'Keep This Name')
+    await user.click(
+      screen.getByRole('button', { name: 'Save private spot' }),
+    )
+
+    expect(
+      await screen.findByText('Unavailable'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Keep This Name')
+
+    await user.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('complementary', { name: 'Name your new spot' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText('pending private marker')).not.toBeInTheDocument()
+  })
+
+  it('edits and explicitly deletes an owned private spot', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    let privateSpots = [PRIVATE_SPOT]
+    const fetchMock = vi.mocked(globalThis.fetch)
+    fetchMock.mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots/31') && init?.method === 'PATCH') {
+        privateSpots = [{ ...PRIVATE_SPOT, name: 'Renamed Reef' }]
+        return Promise.resolve(jsonResponse(privateSpots[0]))
+      }
+      if (url.endsWith('/api/users/me/spots/31') && init?.method === 'DELETE') {
+        privateSpots = []
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse(privateSpots))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+
+    await user.click(
+      await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Edit spot' }))
+    const nameInput = screen.getByLabelText('Name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Renamed Reef')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(
+      await screen.findByRole('complementary', {
+        name: 'Renamed Reef private spot details',
+      }),
+    ).toBeInTheDocument()
+    const patchCall = fetchMock.mock.calls.find(
+      ([input, init]) =>
+        String(input).endsWith('/api/users/me/spots/31') &&
+        init?.method === 'PATCH',
+    )
+    expect(patchCall).toBeDefined()
+    expect(JSON.parse(String(patchCall?.[1]?.body))).toEqual({
+      name: 'Renamed Reef',
+    })
+    expect(
+      await within(mySpots).findByRole('button', { name: /Renamed Reef/ }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByTestId('map-marker').some(
+        (marker) => marker.textContent === 'Renamed Reef',
+      ),
+    ).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Delete spot' }))
+    expect(screen.getByText(/Delete Renamed Reef/)).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', { name: 'Delete permanently' }),
+    )
+
+    await vi.waitFor(() => {
+      expect(
+        screen.queryByRole('complementary', {
+          name: 'Renamed Reef private spot details',
+        }),
+      ).not.toBeInTheDocument()
+    })
+    expect(screen.getByText('Map test surface with 10 markers')).toBeInTheDocument()
+  })
+
+  it('keeps edited values visible when the rename request fails', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots/31') && init?.method === 'PATCH') {
+        return Promise.resolve(
+          jsonResponse(
+            {
+              code: 'VALIDATION_FAILED',
+              message: 'Request validation failed',
+              fields: { name: 'Name could not be saved.' },
+            },
+            400,
+          ),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse([PRIVATE_SPOT]))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+    await user.click(
+      await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Edit spot' }))
+    const nameInput = screen.getByLabelText('Name')
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Still Editing')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(
+      await screen.findByText('Name could not be saved.'),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toHaveValue('Still Editing')
+    expect(
+      screen.getByRole('complementary', { name: 'Edit Secret Reef' }),
+    ).toBeInTheDocument()
+  })
+
+  it('clears private markers and placement state immediately on logout', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse([PRIVATE_SPOT]))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+    renderApp()
+    await screen.findByText('Map test surface with 11 markers')
+
+    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    expect(
+      screen.getByRole('button', { name: 'Choose test map location' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Log out' }))
+
+    expect(screen.getByText('Map test surface with 10 markers')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Choose test map location' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'My Spots' }),
+    ).not.toBeInTheDocument()
   })
 })

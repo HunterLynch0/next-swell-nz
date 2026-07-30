@@ -64,6 +64,26 @@ add idempotent; scoped DELETE makes removal idempotent.
 
 Private or unavailable spots produce 404 and are not returned as favourites.
 
+## Private user-created spots
+
+Migration `V5` adds nullable `created_by_user_id` and required `updated_at` to
+`surf_spot`. Existing known records retain a null owner and remain
+`KNOWN/PUBLIC`. A database check requires every user-created record to be
+`USER_CREATED/PRIVATE` with a non-null owner. The owner foreign key references
+`app_user` with `ON DELETE CASCADE`, and an owner index supports scoped lists.
+
+All `/api/users/me/spots` operations derive the owner from the authenticated JWT
+subject. Create requests cannot provide an owner, type, or visibility. Detail,
+update, and delete repository queries include both the authenticated owner ID
+and `USER_CREATED`; a spot owned by someone else therefore has the same 404
+response as a missing spot. The public detail repository query independently
+requires `KNOWN` and `PUBLIC`.
+
+User-facing private spot DTOs expose stable UUID-suffixed slugs, names, optional
+regions, coordinates, type, visibility, and timestamps. They never expose an
+owner identifier. The random slug suffix avoids sequential database or owner
+information.
+
 ## Anonymous versus authenticated favourites
 
 Anonymous users keep the existing numeric spot-ID set in localStorage. When a
@@ -85,9 +105,16 @@ Authentication uses a compact modal/account chip over the existing map rather
 than replacing it with a dashboard. Sidebar search, marker selection, fly-to,
 responsive layout, prototype details, and backend health remain intact.
 
-## Deferred private pins
+Authenticated private spots use a separate TanStack Query key and a distinct
+**My Spots** section. They are combined with public spots only at the map display
+boundary. MapLibre itself remains a single long-lived instance; private marker
+changes and temporary placement markers are attached and cleaned up through
+effects without reconstructing the map.
 
-This milestone establishes identity and ownership but does not create map pins.
-Private user-created spots need their own owner-scoped read/write API and must
-default to `PRIVATE`. They are deferred to the next milestone so they cannot
-accidentally enter the publicly cacheable known-spot endpoints.
+The placement workflow stores its temporary location only in React state. A
+successful create refreshes the authenticated query, selects the server
+response, and flies to it. Failed requests retain the form and pending marker.
+Cancel, Escape, and logout remove placement state. Logging out also removes
+private records from the displayed spot set immediately, even if their
+authenticated query remains cached. Private spots are not sent through the
+favourite hook and are never stored in localStorage.

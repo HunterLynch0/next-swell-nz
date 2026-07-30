@@ -36,8 +36,16 @@ function validate(
 }
 
 export function AuthPanel() {
-  const { user, isRestoring, login, register, logout } = useAuth()
-  const [isOpen, setIsOpen] = useState(false)
+  const {
+    user,
+    isRestoring,
+    isAuthPanelOpen,
+    login,
+    register,
+    logout,
+    openAuthPanel,
+    closeAuthPanel,
+  } = useAuth()
   const [mode, setMode] = useState<AuthMode>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -69,7 +77,7 @@ export function AuthPanel() {
         })
       }
       setPassword('')
-      setIsOpen(false)
+      closeAuthPanel()
     } catch (error) {
       setRequestError(
         error instanceof ApiError
@@ -103,13 +111,13 @@ export function AuthPanel() {
       <button
         className="absolute top-4 left-4 z-30 rounded-xl border border-white/15 bg-slate-950/92 px-3 py-2 text-xs font-medium text-white shadow-xl backdrop-blur hover:bg-slate-900"
         disabled={isRestoring}
-        onClick={() => setIsOpen(true)}
+        onClick={openAuthPanel}
         type="button"
       >
         {isRestoring ? 'Restoring account…' : 'Sign in'}
       </button>
 
-      {isOpen && (
+      {isAuthPanelOpen && (
         <div
           aria-label="Account"
           aria-modal="true"
@@ -129,7 +137,7 @@ export function AuthPanel() {
               <button
                 aria-label="Close account panel"
                 className="rounded-full border border-white/10 px-3 py-2 text-sm text-slate-400 hover:text-white"
-                onClick={() => setIsOpen(false)}
+                onClick={closeAuthPanel}
                 type="button"
               >
                 ×

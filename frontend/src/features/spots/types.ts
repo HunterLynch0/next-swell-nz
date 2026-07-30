@@ -25,3 +25,12 @@ export interface PrototypeSpotConditions {
 export interface SurfSpotWithConditions extends SurfSpot, PrototypeSpotConditions {
   hasPrototypeConditions: boolean
 }
+
+export interface UserSpot extends SurfSpot {
+  spotType: 'USER_CREATED'
+  visibility: 'PRIVATE'
+  createdAt: string
+  updatedAt: string
+}
+
+export type DisplaySpot = SurfSpotWithConditions | UserSpot

@@ -68,3 +68,32 @@ body {
     0 0 0 6px rgba(245, 158, 11, 0.28),
     0 8px 22px rgba(2, 6, 23, 0.6);
 }
+
+.surf-marker--private {
+  border-color: #ede9fe;
+  background: #8b5cf6;
+  box-shadow:
+    0 0 0 4px rgba(139, 92, 246, 0.25),
+    0 6px 16px rgba(2, 6, 23, 0.45);
+}
+
+.surf-marker--pending {
+  pointer-events: none;
+  border-style: dashed;
+  border-color: #f5f3ff;
+  background: #c4b5fd;
+  box-shadow:
+    0 0 0 7px rgba(167, 139, 250, 0.2),
+    0 6px 16px rgba(2, 6, 23, 0.45);
+  animation: pending-marker-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pending-marker-pulse {
+  from {
+    transform: scale(0.9);
+  }
+
+  to {
+    transform: scale(1.2);
+  }
+}

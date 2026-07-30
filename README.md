@@ -55,6 +55,8 @@ Flyway owns all schema creation:
 - `V2` seeds ten public known spots.
 - `V3` creates `app_user`.
 - `V4` creates `user_favourite`.
+- `V5` adds private spot ownership, update timestamps, ownership/privacy
+  constraints, and cascading user deletion.
 
 Hibernate remains configured with `ddl-auto=validate`; it never creates or
 updates the schema.
@@ -118,10 +120,28 @@ curl -X POST http://localhost:8080/api/users/me/favourites/3 \
 
 curl -X DELETE http://localhost:8080/api/users/me/favourites/3 \
   -H "Authorization: Bearer $ACCESS_TOKEN"
+
+curl http://localhost:8080/api/users/me/spots \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+curl -X POST http://localhost:8080/api/users/me/spots \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "My local break",
+    "region": "West Coast",
+    "latitude": -41.2,
+    "longitude": 172.5
+  }'
 ```
 
 Favourite POST and DELETE operations are idempotent. Favourite ownership always
 comes from the JWT; the API never accepts another user’s ID.
+
+Private spot list, detail, create, update, and delete operations are all scoped
+to the JWT subject. Requests for missing spots and spots owned by another user
+both return 404. The API forces user-created spots to `USER_CREATED` and
+`PRIVATE`; clients cannot choose ownership or visibility.
 
 ## Start the frontend
 
@@ -142,6 +162,13 @@ valid anonymous favourites are sent to the authenticated API. Only successful
 migrations are removed locally. Authenticated star/unstar actions update
 optimistically and persist to PostgreSQL. Logging out returns the interface to
 anonymous local favourites without deleting server favourites.
+
+Signed-in users also have a separate **My Spots** section. **Add private spot**
+starts map placement mode; a map click creates a temporary marker and opens the
+name/location form. Saved private markers use distinct styling and support
+owner-only editing and explicit-confirmation deletion. Escape, cancel, and
+logout remove temporary placement state. Private spot records are never written
+to localStorage and cannot be favourited.
 
 ## Verification
 
@@ -170,7 +197,8 @@ the developer’s PostgreSQL instance.
   later milestone.
 - There is no refresh token, password reset, email verification, account
   revocation interface, rate limiting, MFA, or social login.
-- User-created/private pins are not implemented.
+- User-created pins are private to their owner; sharing and public promotion are
+  not implemented.
 - Prototype forecast values remain frontend demonstration data.
 - Seed coordinates and the demo map provider require production review.
 

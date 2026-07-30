@@ -13,4 +13,21 @@ public interface SurfSpotRepository extends JpaRepository<SurfSpot, Long> {
     );
 
     Optional<SurfSpot> findByIdAndVisibility(Long id, SpotVisibility visibility);
+
+    Optional<SurfSpot> findByIdAndSpotTypeAndVisibility(
+            Long id,
+            SpotType spotType,
+            SpotVisibility visibility
+    );
+
+    List<SurfSpot> findAllByCreatedBy_IdAndSpotTypeOrderByNameAsc(
+            Long userId,
+            SpotType spotType
+    );
+
+    Optional<SurfSpot> findByIdAndCreatedBy_IdAndSpotType(
+            Long id,
+            Long userId,
+            SpotType spotType
+    );
 }
