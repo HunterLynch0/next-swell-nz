@@ -258,14 +258,6 @@ const KNOWN_SPOT: DisplaySpot = {
   longitude: 174.469,
   spotType: 'KNOWN',
   visibility: 'PUBLIC',
-  rating: 8,
-  swellHeight: '1.5 m',
-  swellDirection: 'SW',
-  swellPeriod: '12 s',
-  wind: 'Light',
-  tide: 'Mid',
-  forecastSummary: 'Test',
-  hasPrototypeConditions: true,
 }
 
 const PRIVATE_SPOT: DisplaySpot = {

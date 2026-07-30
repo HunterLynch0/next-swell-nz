@@ -11,14 +11,6 @@ const knownSpot: DisplaySpot = {
   longitude: 174.469,
   spotType: 'KNOWN',
   visibility: 'PUBLIC',
-  rating: 8,
-  swellHeight: '1.5 m',
-  swellDirection: 'SW',
-  swellPeriod: '12 s',
-  wind: 'Light',
-  tide: 'Mid',
-  forecastSummary: 'Test',
-  hasPrototypeConditions: true,
 }
 
 const privateSpot: DisplaySpot = {
@@ -54,7 +46,7 @@ describe('spot GeoJSON', () => {
         spotType: 'KNOWN',
         visibility: 'PUBLIC',
         selected: false,
-        rating: 8,
+        rating: null,
       },
     })
     expect(data.features[1]).toMatchObject({

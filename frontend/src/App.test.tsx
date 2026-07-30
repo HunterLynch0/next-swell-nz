@@ -41,6 +41,45 @@ const PRIVATE_SPOT = {
   updatedAt: '2026-07-30T00:00:00Z',
 }
 
+function forecastResponse(spotId: number, spotName: string, hourCount = 25) {
+  return {
+    spotId,
+    spotName,
+    requestedLocation: {
+      latitude: -37.825,
+      longitude: 174.798,
+    },
+    marineGridLocation: {
+      latitude: -37.8,
+      longitude: 174.8,
+    },
+    weatherGridLocation: {
+      latitude: -37.81,
+      longitude: 174.79,
+    },
+    timezone: 'Pacific/Auckland',
+    retrievedAt: '2098-12-31T22:30:00+13:00',
+    hourly: Array.from({ length: hourCount }, (_, index) => ({
+      time: new Date(Date.UTC(2099, 0, 1, index)).toISOString(),
+      waveHeightMetres: 1.4,
+      waveDirectionDegrees: 105,
+      wavePeriodSeconds: 11,
+      swellHeightMetres: 1.2,
+      swellDirectionDegrees: 100,
+      swellPeriodSeconds: 12,
+      swellPeakPeriodSeconds: 13,
+      secondarySwellHeightMetres: index === 0 ? 0.4 : null,
+      secondarySwellDirectionDegrees: index === 0 ? 170 : null,
+      secondarySwellPeriodSeconds: index === 0 ? 8 : null,
+      windSpeedKnots: 7,
+      windDirectionDegrees: 275,
+      windGustKnots: 11,
+      weatherCode: 2,
+      seaSurfaceTemperatureCelsius: 15.4,
+    })),
+  }
+}
+
 vi.mock('./features/map/SurfMap', () => ({
   SurfMap: ({
     spots,
@@ -98,6 +137,19 @@ function healthResponse(): Response {
 function mockSuccessfulApi(spots: unknown = API_SPOTS): void {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
     const url = String(input)
+    const publicForecastMatch = url.match(/\/api\/spots\/(\d+)\/forecast$/)
+
+    if (publicForecastMatch !== null) {
+      const spotId = Number(publicForecastMatch[1])
+      const spot = API_SPOTS.find((candidate) => Number(candidate.id) === spotId)
+      return Promise.resolve(
+        jsonResponse(forecastResponse(
+          spotId,
+          String(spot?.name ?? 'Surf spot'),
+        )),
+      )
+    }
+
     return Promise.resolve(
       url.endsWith('/api/spots') ? jsonResponse(spots) : healthResponse(),
     )
@@ -226,10 +278,13 @@ describe('App', () => {
     expect(screen.getByText(/centred on Manu Bay/)).toBeInTheDocument()
     expect(
       screen.getByRole('complementary', {
-        name: 'Manu Bay prototype forecast details',
+        name: 'Manu Bay surf spot details',
       }),
     ).toBeInTheDocument()
-    expect(screen.getByText('8.4')).toBeInTheDocument()
+    expect(await screen.findByText('Live forecast data')).toBeInTheDocument()
+    expect(screen.getByText('1.4 m')).toBeInTheDocument()
+    expect(screen.getByText('Surf rating coming next')).toBeInTheDocument()
+    expect(screen.queryByText('8.4')).not.toBeInTheDocument()
   })
 
   it('stars and restores spots using API IDs', async () => {
@@ -254,7 +309,7 @@ describe('App', () => {
     ).toBeInTheDocument()
   })
 
-  it('uses safe prototype-condition fallbacks for an unknown slug', async () => {
+  it('does not show prototype forecasts for a newly returned API spot', async () => {
     const user = userEvent.setup()
     const unconfiguredSpot = {
       ...API_SPOTS[0],
@@ -270,12 +325,9 @@ describe('App', () => {
       await within(knownSpots).findByRole('button', { name: /^New API Spot/ }),
     )
 
-    expect(
-      screen.getByText('Prototype forecast conditions are not available for this spot yet.'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('No prototype conditions are configured for this spot.'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Live forecast data')).toBeInTheDocument()
+    expect(screen.getByText('AI summary coming later')).toBeInTheDocument()
+    expect(screen.queryByText(/Prototype forecast/)).not.toBeInTheDocument()
   })
 
   it('preserves unavailable health status behaviour', async () => {
@@ -570,7 +622,7 @@ describe('App', () => {
 
     expect(
       await screen.findByRole('complementary', {
-        name: 'Secret Reef private spot details',
+        name: 'Secret Reef surf spot details',
       }),
     ).toBeInTheDocument()
     expect(screen.getByText(/centred on Secret Reef/)).toBeInTheDocument()
@@ -694,7 +746,7 @@ describe('App', () => {
 
     expect(
       await screen.findByRole('complementary', {
-        name: 'Renamed Reef private spot details',
+        name: 'Renamed Reef surf spot details',
       }),
     ).toBeInTheDocument()
     const patchCall = fetchMock.mock.calls.find(
@@ -723,7 +775,7 @@ describe('App', () => {
     await vi.waitFor(() => {
       expect(
         screen.queryByRole('complementary', {
-          name: 'Renamed Reef private spot details',
+          name: 'Renamed Reef surf spot details',
         }),
       ).not.toBeInTheDocument()
     })

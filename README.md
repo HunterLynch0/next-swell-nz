@@ -3,7 +3,8 @@
 Breakline NZ is a map-first New Zealand surf application. PostgreSQL stores
 public known spots, user accounts, and authenticated favourites. Spring Boot
 provides a JWT-secured API; React, TanStack Query, and MapLibre provide the
-map-first interface.
+map-first interface. Selected spots include a live seven-day hourly marine and
+wind forecast assembled by the backend from Open-Meteo.
 
 ## Prerequisites
 
@@ -92,6 +93,7 @@ Public API examples:
 curl http://localhost:8080/api/health
 curl http://localhost:8080/api/spots
 curl http://localhost:8080/api/spots/1
+curl http://localhost:8080/api/spots/1/forecast
 ```
 
 Register:
@@ -146,6 +148,9 @@ curl -X POST http://localhost:8080/api/users/me/spots \
     "latitude": -41.2,
     "longitude": 172.5
   }'
+
+curl http://localhost:8080/api/users/me/spots/14/forecast \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
 Favourite POST and DELETE operations are idempotent. Favourite ownership always
@@ -189,6 +194,65 @@ owner-only editing and explicit-confirmation deletion. Escape, cancel, and
 logout remove temporary placement state. Private spot records are never written
 to localStorage and cannot be favourited.
 
+## Live forecast architecture
+
+React requests a forecast only after a spot is selected. Public known spots use:
+
+```text
+GET /api/spots/{spotId}/forecast
+```
+
+Owned private spots use the JWT-protected path:
+
+```text
+GET /api/users/me/spots/{spotId}/forecast
+```
+
+The public path resolves only `KNOWN/PUBLIC` records. The private path derives
+the owner from the JWT and returns the same 404 for missing and non-owned
+records. Coordinates always come from the authorized database spot; the browser
+cannot submit arbitrary provider coordinates.
+
+The backend uses Spring Boot's configured imperative `RestClient.Builder` to
+call:
+
+- Open-Meteo Marine API for `wave_height`, `wave_direction`, `wave_period`,
+  `swell_wave_height`, `swell_wave_direction`, `swell_wave_period`,
+  `swell_wave_peak_period`, `secondary_swell_wave_height`,
+  `secondary_swell_wave_direction`, `secondary_swell_wave_period`, and
+  `sea_surface_temperature`, using a sea grid cell.
+- Open-Meteo Weather Forecast API for `wind_speed_10m`,
+  `wind_direction_10m`, `wind_gusts_10m`, and `weather_code`, using the nearest
+  grid cell and knots for wind speed.
+
+Both calls request seven days in `Pacific/Auckland`. Open-Meteo's local hourly
+strings are parsed as `LocalDateTime`, combined with the timezone returned by
+each provider through `ZoneId`, converted to instants, and merged by timestamp.
+The normalized API returns explicit New Zealand UTC offsets and the actual
+marine and weather grid coordinates.
+
+Successful provider-derived coordinate forecasts are cached in memory with
+Caffeine for 30 minutes, up to 1,000 entries. Cache keys round latitude and
+longitude to three decimal places using locale-independent formatting. Access
+checks and spot metadata are outside the cache, failures are not cached, and no
+forecast data is persisted to PostgreSQL.
+
+Optional provider overrides are available without adding secrets:
+
+```properties
+FORECAST_MARINE_BASE_URL=https://marine-api.open-meteo.com/v1/marine
+FORECAST_WEATHER_BASE_URL=https://api.open-meteo.com/v1/forecast
+```
+
+The selected-spot panel shows the nearest upcoming hour and a scrollable next
+24 hours, with separate total-wave, primary-swell, secondary-swell, and wind
+values. Missing measurements stay missing rather than becoming zero.
+
+Forecast data is provided by [Open-Meteo](https://open-meteo.com/). Model grid
+coordinates may differ from a selected spot, and model forecasts must not be
+the sole basis for marine safety decisions. Review Open-Meteo licensing,
+attribution, and usage limits before production use.
+
 ## Verification
 
 ```sh
@@ -218,14 +282,18 @@ the developer’s PostgreSQL instance.
   revocation interface, rate limiting, MFA, or social login.
 - User-created pins are private to their owner; sharing and public promotion are
   not implemented.
-- Prototype forecast values remain frontend demonstration data.
+- There is no tide integration, calculated surf rating, or AI forecast summary.
+- Forecasts are not persisted and are fetched on demand behind a short-lived
+  in-memory cache.
 - Seed coordinates require production review.
 - Production use of LINZ Basemaps requires an appropriate API key policy,
   domain restrictions where available, attribution compliance, and monitoring
   against the provider's usage limits.
+- Production use of Open-Meteo requires a licensing, attribution, availability,
+  rate-limit, and usage-policy review.
 
-The recommended next milestone is authenticated, private-by-default
-user-created surf spots with explicit ownership checks—without exposing those
-records through the public spot endpoints.
+The recommended next milestone is deterministic, testable surf-rating logic
+built from the normalized forecast response. Tide integration and AI
+explanations should remain separate later milestones.
 
 See [docs/architecture.md](docs/architecture.md) for detailed boundaries.

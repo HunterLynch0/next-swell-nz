@@ -13,7 +13,10 @@ import { SurfMap } from './features/map/SurfMap'
 import { AuthPanel } from './features/auth/AuthPanel'
 import { useAuth } from './features/auth/useAuth'
 import { useFavourites } from './features/favourites/useFavourites'
-import { withPrototypeConditions } from './features/spots/prototypeConditions'
+import {
+  clearPrivateForecastQueries,
+  useSpotForecast,
+} from './features/forecast/useSpotForecast'
 import type {
   DisplaySpot,
   UserSpot,
@@ -106,7 +109,7 @@ function App() {
   })
   const userSpotsQuery = useUserSpots({ user, token })
   const spots = useMemo(
-    () => (spotsQuery.data ?? []).map(withPrototypeConditions),
+    () => spotsQuery.data ?? [],
     [spotsQuery.data],
   )
   const userSpots = useMemo(
@@ -123,6 +126,7 @@ function App() {
     displaySpots.find((spot) => spot.id === selectedSpotId) ?? null
   const editingSpot =
     userSpots.find((spot) => spot.id === editingSpotId) ?? null
+  const forecastQuery = useSpotForecast(selectedSpot, token)
 
   const createMutation = useMutation({
     mutationFn: (input: UserSpotInput) => {
@@ -211,6 +215,12 @@ function App() {
       )
     }
   }, [cancelSpotWorkflow, spots, user])
+
+  useEffect(() => {
+    if (token === null) {
+      clearPrivateForecastQueries(queryClient)
+    }
+  }, [queryClient, token])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -450,6 +460,21 @@ function App() {
         {selectedSpot !== null && editingSpot === null && pendingLocation === null && (
           <SpotDetails
             deleteError={deleteError}
+            forecast={forecastQuery.data}
+            forecastError={
+              forecastQuery.error instanceof ApiError
+                ? forecastQuery.error.message
+                : forecastQuery.isError
+                  ? 'Live forecast data could not be loaded.'
+                  : null
+            }
+            forecastState={
+              forecastQuery.isPending
+                ? 'loading'
+                : forecastQuery.isError
+                  ? 'error'
+                  : 'success'
+            }
             isDeleting={deleteMutation.isPending}
             isStarred={starredSpotIds.has(selectedSpot.id)}
             key={selectedSpot.id}
@@ -461,6 +486,7 @@ function App() {
                 toggleStarredSpot(selectedSpot.id)
               }
             }}
+            onRetryForecast={() => void forecastQuery.refetch()}
             spot={selectedSpot}
           />
         )}

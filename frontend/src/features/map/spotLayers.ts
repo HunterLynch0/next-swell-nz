@@ -43,7 +43,7 @@ export function buildSpotFeatureCollection(
         spotType: spot.spotType,
         visibility: spot.visibility,
         selected: spot.id === selectedSpotId,
-        rating: 'rating' in spot ? spot.rating : null,
+        rating: null,
       },
     })),
   }

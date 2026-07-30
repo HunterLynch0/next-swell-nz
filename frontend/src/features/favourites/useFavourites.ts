@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { AuthenticatedUser } from '../auth/types'
-import type { SurfSpot, SurfSpotWithConditions } from '../spots/types'
+import type { SurfSpot } from '../spots/types'
 import { useStarredSpots } from '../spots/useStarredSpots'
 import {
   addServerFavourite,
@@ -14,7 +14,7 @@ import {
 } from './anonymousFavouriteStorage'
 
 interface UseFavouritesOptions {
-  spots: readonly SurfSpotWithConditions[]
+  spots: readonly SurfSpot[]
   user: AuthenticatedUser | null
   token: string | null
 }

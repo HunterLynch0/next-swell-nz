@@ -8,8 +8,78 @@ Flyway owns schema evolution, while Hibernate only validates mappings. Public
 only expose public records.
 
 The frontend obtains spots with TanStack Query and passes them through the
-existing sidebar, selection, details, and MapLibre marker boundaries. Temporary
-forecast conditions remain frontend-only and keyed by stable slug.
+existing sidebar, selection, details, and MapLibre marker boundaries.
+
+## Live forecast provider boundary
+
+`MarineForecastClient` and `WeatherForecastClient` are the only interfaces the
+coordinate forecast service depends on. Their Open-Meteo implementations use
+Spring Boot's injected, prototype-scoped `RestClient.Builder`. Boot's
+`HttpClientSettings` and `ClientHttpRequestFactoryBuilder` apply the configured
+connect and response timeouts without adding a reactive stack or unmanaged HTTP
+client.
+
+The client layer deserializes provider-specific records that mirror
+Open-Meteo's grid location, timezone, `utc_offset_seconds`, time array, and
+nullable measurement arrays. Those records never cross the controller
+boundary. `ForecastDataMerger` produces provider-independent immutable response
+records for the public API.
+
+Open-Meteo returns local strings such as `2026-07-30T17:00` when a timezone is
+requested. Each provider string is parsed as `LocalDateTime`, assigned the
+provider-returned `ZoneId`, and converted to an `Instant`. Marine and weather
+maps are keyed by those instants, intersected, and sorted chronologically.
+This avoids index-based drift and uses timezone rules for daylight-saving
+offsets. Invalid timezones and responses without useful shared timestamps fail
+as provider-data errors; malformed individual timestamps can be skipped when
+other useful hours remain. Short and absent optional arrays produce null fields,
+not fabricated zeros.
+
+Transport timeouts map to a safe 503. Provider HTTP errors, malformed JSON, and
+invalid provider data map to safe 502 responses using the existing API error
+shape. Public errors never include raw provider responses, provider request
+URLs, JWTs, or private coordinates.
+
+## Forecast access and cache boundary
+
+`GET /api/spots/{spotId}/forecast` first resolves an exact
+`KNOWN/PUBLIC` spot. `GET /api/users/me/spots/{spotId}/forecast` is JWT
+protected and first resolves `spotId + authenticated owner + USER_CREATED`.
+Another user's private spot and a missing private spot therefore share the same
+404 behavior. Neither endpoint accepts coordinates or an owner identifier.
+
+Only after access succeeds does `SurfForecastService` call the externally
+proxied, cacheable `CoordinateForecastService`. The Caffeine cache
+`surfForecastByCoordinate` stores successful provider-derived coordinate data
+for 30 minutes with a maximum of 1,000 entries. Keys round coordinates to three
+decimal places using stable locale-independent decimal formatting. User IDs,
+spot names, requested spot coordinates, ownership decisions, and exceptions
+are not cached. The final response is composed from the currently authorized
+spot metadata plus cached grid data, so a shared coordinate cache cannot leak a
+private spot identity.
+
+The in-memory cache is intentionally local to one backend process. A future
+multi-instance deployment can replace or expand this boundary with a shared
+cache without changing provider clients or public DTOs.
+
+## Frontend forecast flow
+
+Selection remains an ID in `App`; the current public/private spot object is
+derived from current query data. `useSpotForecast` is disabled with no
+selection, uses `['forecast', category, spotId]` keys, routes known spots to the
+public path and owned spots to the authenticated path, and passes TanStack
+Query's abort signal to `fetch`. A key change has no previous-spot placeholder,
+and logout removes all private forecast entries while preserving public cache
+entries.
+
+The detail panel selects the first timestamp at or after the current instant,
+falling back to the latest hour. It renders total wave separately from primary
+and optional secondary swell, plus wind, gusts, optional sea-surface
+temperature, retrieval time, grid coordinates, and the next 24 available
+hours. A tested 16-point compass helper preserves the provider's “coming from”
+direction convention. The old slug-keyed prototype values, temporary rating,
+and prototype summary have been removed; tide, rating, and AI remain explicitly
+labelled future features.
 
 ## Authentication flow
 
@@ -103,7 +173,7 @@ the UI back to anonymous local favourites and does not delete database rows.
 
 Authentication uses a compact modal/account chip over the existing map rather
 than replacing it with a dashboard. Sidebar search, marker selection, fly-to,
-responsive layout, prototype details, and backend health remain intact.
+responsive layout, live forecast details, and backend health remain intact.
 
 Authenticated private spots use a separate TanStack Query key and a distinct
 **My Spots** section. They are combined with public spots only at the map display

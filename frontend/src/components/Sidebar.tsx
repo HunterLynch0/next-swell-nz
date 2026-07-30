@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
 import type {
   DisplaySpot,
-  SurfSpotWithConditions,
+  SurfSpot,
   UserSpot,
 } from '../features/spots/types'
 import { StarButton } from './StarButton'
 
 interface SidebarProps {
-  spots: readonly SurfSpotWithConditions[]
+  spots: readonly SurfSpot[]
   userSpots: readonly UserSpot[]
   isAuthenticated: boolean
   userSpotsState: 'loading' | 'error' | 'success'
@@ -23,11 +23,11 @@ interface SidebarProps {
 }
 
 interface SpotListProps {
-  spots: readonly SurfSpotWithConditions[]
+  spots: readonly SurfSpot[]
   selectedSpotId: number | null
   starredSpotIds: ReadonlySet<number>
   emptyMessage?: string
-  onSelectSpot: (spot: SurfSpotWithConditions) => void
+  onSelectSpot: (spot: SurfSpot) => void
   onToggleStarred: (spotId: number) => void
 }
 
@@ -72,7 +72,7 @@ function SpotList({
                   {spot.name}
                 </span>
                 <span className="mt-0.5 block text-xs text-slate-400">
-                  {spot.region} · {spot.rating.toFixed(1)}/10
+                  {spot.region} · Live forecast on select
                 </span>
               </button>
               <StarButton

@@ -12,20 +12,6 @@ export interface SurfSpot {
   visibility: SpotVisibility
 }
 
-export interface PrototypeSpotConditions {
-  rating: number
-  swellHeight: string
-  swellDirection: string
-  swellPeriod: string
-  wind: string
-  tide: string
-  forecastSummary: string
-}
-
-export interface SurfSpotWithConditions extends SurfSpot, PrototypeSpotConditions {
-  hasPrototypeConditions: boolean
-}
-
 export interface UserSpot extends SurfSpot {
   spotType: 'USER_CREATED'
   visibility: 'PRIVATE'
@@ -33,4 +19,4 @@ export interface UserSpot extends SurfSpot {
   updatedAt: string
 }
 
-export type DisplaySpot = SurfSpotWithConditions | UserSpot
+export type DisplaySpot = SurfSpot | UserSpot
