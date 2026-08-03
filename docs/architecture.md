@@ -1,4 +1,4 @@
-# Breakline NZ architecture
+# Next Swell NZ architecture
 
 ## Public spot boundary
 

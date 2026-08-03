@@ -7,6 +7,7 @@ import type {
 } from '../features/spots/types'
 import { formatBreakType } from '../features/spots/breakType'
 import type { RegionOption } from '../features/spots/spotSearch'
+import { BRAND } from '../config/brand'
 import { StarButton } from './StarButton'
 
 interface SidebarProps {
@@ -290,23 +291,86 @@ export function Sidebar({
             : 'max-md:-translate-x-full md:w-[4.5rem]'
         }`}
       >
-        <header className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-white/10 px-3.5">
-          <div className={`min-w-0 ${isOpen ? 'block' : 'hidden md:block'}`}>
-            <p
-              className={`text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-cyan-300 ${
-                isOpen ? '' : 'md:hidden'
-              }`}
+        <header
+          className={`flex min-h-16 shrink-0 items-center justify-between border-b border-white/10 ${
+            isOpen ? 'gap-3 px-3.5' : 'gap-1.5 px-2'
+          }`}
+        >
+          {isOpen ? (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <svg
+                aria-hidden="true"
+                className="size-8 shrink-0"
+                fill="none"
+                viewBox="0 0 48 48"
+              >
+                <rect fill="#083344" height="46" rx="13" width="46" x="1" y="1" />
+                <path
+                  d="M8 30h32"
+                  stroke="#67e8f9"
+                  strokeLinecap="round"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M8 29c5-9 13-12 21-8 4 2 6 6 11 6"
+                  stroke="#f8fafc"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2.4"
+                />
+                <circle cx="31" cy="16" fill="#67e8f9" r="2.5" />
+              </svg>
+              <div className="min-w-0">
+                <h1
+                  aria-label={BRAND.fullName}
+                  className="flex min-w-0 items-center gap-2 font-semibold tracking-[0.06em] text-slate-50"
+                >
+                  <span aria-hidden="true" className="truncate text-base">
+                    {BRAND.wordmark}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="rounded border border-cyan-300/35 bg-cyan-300/10 px-1.5 py-0.5 text-[0.58rem] font-bold tracking-[0.14em] text-cyan-200"
+                  >
+                    {BRAND.countryMark}
+                  </span>
+                </h1>
+                <p className="truncate text-[0.65rem] font-medium tracking-[0.04em] text-slate-400">
+                  {BRAND.descriptor}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div
+              aria-label={BRAND.fullName}
+              className="hidden shrink-0 md:block"
+              role="img"
             >
-              Aotearoa surf
-            </p>
-            <h1
-              className={`truncate font-semibold tracking-tight text-slate-50 ${
-                isOpen ? 'text-lg' : 'text-sm'
-              }`}
-            >
-              {isOpen ? 'Breakline NZ' : 'BNZ'}
-            </h1>
-          </div>
+              <svg
+                aria-hidden="true"
+                className="size-5"
+                fill="none"
+                viewBox="0 0 48 48"
+              >
+                <rect fill="#083344" height="46" rx="13" width="46" x="1" y="1" />
+                <path
+                  d="M8 30h32"
+                  stroke="#67e8f9"
+                  strokeLinecap="round"
+                  strokeWidth="2"
+                />
+                <path
+                  d="M8 29c5-9 13-12 21-8 4 2 6 6 11 6"
+                  stroke="#f8fafc"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2.4"
+                />
+                <circle cx="31" cy="16" fill="#67e8f9" r="2.5" />
+              </svg>
+              <span className="sr-only">{BRAND.fullName}</span>
+            </div>
+          )}
           <button
             aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             className="grid size-9 shrink-0 place-items-center rounded-lg border border-white/10 text-slate-300 transition hover:border-white/20 hover:bg-white/5 hover:text-white"

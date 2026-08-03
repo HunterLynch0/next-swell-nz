@@ -1,6 +1,6 @@
-# Breakline NZ
+# Next Swell NZ
 
-Breakline NZ is a map-first New Zealand surf forecasting web application.
+Next Swell NZ is a map-first New Zealand surf forecasting web application.
 
 ## Technology
 

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from './AuthContext'
 import { AuthPanel } from './AuthPanel'
+import { BRAND } from '../../config/brand'
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -46,6 +47,12 @@ describe('AuthPanel', () => {
     )
 
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByText(BRAND.fullName)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Sign in to save favourite spots and manage your private locations.',
+      ),
+    ).toBeInTheDocument()
     await user.type(screen.getByLabelText('Email'), 'surfer@example.com')
     await user.type(screen.getByLabelText('Password'), 'secure-password')
     await user.click(screen.getByRole('button', { name: 'Log in' }))
@@ -91,6 +98,9 @@ describe('AuthPanel', () => {
     await user.click(
       screen.getByRole('button', { name: 'Show registration form' }),
     )
+    expect(
+      screen.getByText(`Create your ${BRAND.shortName} account.`),
+    ).toBeInTheDocument()
     await user.type(screen.getByLabelText('Display name'), 'Hunter')
     await user.type(screen.getByLabelText('Email'), 'surfer@example.com')
     await user.type(screen.getByLabelText('Password'), 'secure-password')

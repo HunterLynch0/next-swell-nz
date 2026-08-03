@@ -31,7 +31,7 @@ class HealthControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("application/json"))
                 .andExpect(jsonPath("$.status").value("UP"))
-                .andExpect(jsonPath("$.application").value("Breakline NZ"))
+                .andExpect(jsonPath("$.application").value("Next Swell NZ"))
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
     }
 }

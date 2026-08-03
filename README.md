@@ -1,10 +1,15 @@
-# Breakline NZ
+# Next Swell NZ
 
-Breakline NZ is a map-first New Zealand surf application. PostgreSQL stores
-public known spots, user accounts, and authenticated favourites. Spring Boot
-provides a JWT-secured API; React, TanStack Query, and MapLibre provide the
-map-first interface. Selected spots include a live seven-day hourly marine and
-wind forecast assembled by the backend from Open-Meteo.
+Next Swell NZ is a map-first surf forecast application for Aotearoa. Explore
+known surf spots, view live swell and wind forecasts, save favourites, and
+manage private locations from one interactive map. PostgreSQL stores the
+application data, while Spring Boot, React, TanStack Query, and MapLibre power
+the API and map-first interface.
+
+Find your next window.
+
+Some internal package, database, JWT issuer, and browser storage identifiers
+retain the previous technical name for backwards compatibility.
 
 ## Prerequisites
 

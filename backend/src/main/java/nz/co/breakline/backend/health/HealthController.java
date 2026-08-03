@@ -10,6 +10,6 @@ public class HealthController {
 
     @GetMapping
     public HealthResponse health() {
-        return new HealthResponse("UP", "Breakline NZ");
+        return new HealthResponse("UP", "Next Swell NZ");
     }
 }

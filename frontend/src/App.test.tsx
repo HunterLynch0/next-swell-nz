@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DisplaySpot } from './features/spots/types'
 import { AuthProvider } from './features/auth/AuthContext'
+import { BRAND } from './config/brand'
 import App from './App'
 
 const API_SPOTS = [
@@ -150,7 +151,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 function healthResponse(): Response {
   return jsonResponse({
     status: 'UP',
-    application: 'Breakline NZ',
+    application: 'Next Swell NZ',
   })
 }
 
@@ -211,6 +212,44 @@ describe('App', () => {
     cleanup()
     localStorage.clear()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  it('renders the accessible Next Swell identity without the previous public brand', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    expect(
+      await screen.findByRole('heading', { name: BRAND.fullName }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(BRAND.wordmark)).toBeInTheDocument()
+    expect(screen.getByText(BRAND.countryMark)).toBeInTheDocument()
+    expect(screen.getByText(BRAND.descriptor)).toBeInTheDocument()
+    expect(screen.queryByText(/Breakline/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+
+    expect(
+      screen.getByRole('img', { name: BRAND.fullName }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the Next Swell wordmark when the mobile sidebar opens', async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockReturnValue({ matches: true }),
+    )
+    renderApp()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Open surf spots sidebar' }),
+    )
+
+    expect(
+      screen.getByRole('heading', { name: BRAND.fullName }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(BRAND.wordmark)).toBeInTheDocument()
   })
 
   it('renders API spots in the sidebar and supplies all marker inputs', async () => {

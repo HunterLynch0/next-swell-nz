@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError } from '../../api/client'
+import { BRAND } from '../../config/brand'
 import { useAuth } from './useAuth'
 
 type AuthMode = 'login' | 'register'
@@ -128,11 +129,16 @@ export function AuthPanel() {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-cyan-300">
-                  Breakline account
+                  {BRAND.fullName}
                 </p>
                 <h2 className="mt-1 text-xl font-semibold text-white">
                   {mode === 'login' ? 'Welcome back' : 'Create an account'}
                 </h2>
+                <p className="mt-2 max-w-xs text-xs leading-5 text-slate-400">
+                  {mode === 'login'
+                    ? 'Sign in to save favourite spots and manage your private locations.'
+                    : `Create your ${BRAND.shortName} account.`}
+                </p>
               </div>
               <button
                 aria-label="Close account panel"
