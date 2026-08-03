@@ -358,9 +358,27 @@ FORECAST_MARINE_BASE_URL=https://marine-api.open-meteo.com/v1/marine
 FORECAST_WEATHER_BASE_URL=https://api.open-meteo.com/v1/forecast
 ```
 
-The selected-spot panel shows the nearest upcoming hour and a scrollable next
-24 hours, with separate total-wave, primary-swell, secondary-swell, and wind
-values. Missing measurements stay missing rather than becoming zero.
+The selected-spot panel now turns the normalized hourly response into a compact
+seven-day view. It selects the nearest upcoming timestamp (or the latest
+available hour), labels that time explicitly, and keeps primary swell, total
+wave, optional secondary swell, wind, gusts, and sea temperature distinct.
+Available local forecast dates become keyboard-accessible day tabs; fewer than
+seven days are handled without placeholders.
+
+The active day renders two responsive SVG charts: total/primary/secondary wave
+height in metres, and sustained/gust wind speed in knots. Both axes start at
+zero, every hourly value remains in the series, missing provider values render
+as gaps, and line patterns plus markers distinguish series beyond colour. A
+compact hourly list beneath the charts provides the exact selected-day values,
+periods, and “coming from” directions without creating a second vertical scroll
+area. Missing individual values display `—`; genuine provider zeroes remain
+zero.
+
+The panel uses one bounded scrollbar on desktop and mobile, horizontally
+scrollable day navigation on narrow screens, fluid-width charts, and reachable
+hourly rows. Loading, API failure with Retry, and successful empty-response
+states remain distinct, and switching spots never displays the previous spot's
+forecast.
 
 Forecast data is provided by [Open-Meteo](https://open-meteo.com/). Model grid
 coordinates may differ from a selected spot, and model forecasts must not be
@@ -396,7 +414,8 @@ the developer’s PostgreSQL instance.
   revocation interface, rate limiting, MFA, or social login.
 - User-created pins are private to their owner; sharing and public promotion are
   not implemented.
-- There is no tide integration, calculated surf rating, or AI forecast summary.
+- There is no tide integration, calculated surf rating, best-window logic, or
+  AI forecast summary.
 - Forecasts are not persisted and are fetched on demand behind a short-lived
   in-memory cache.
 - Starter known-spot coordinates require production review through later

@@ -118,14 +118,41 @@ Query's abort signal to `fetch`. A key change has no previous-spot placeholder,
 and logout removes all private forecast entries while preserving public cache
 entries.
 
-The detail panel selects the first timestamp at or after the current instant,
-falling back to the latest hour. It renders total wave separately from primary
-and optional secondary swell, plus wind, gusts, optional sea-surface
-temperature, retrieval time, grid coordinates, and the next 24 available
-hours. A tested 16-point compass helper preserves the provider's “coming from”
-direction convention. The old slug-keyed prototype values, temporary rating,
-and prototype summary have been removed; tide, rating, and AI remain explicitly
-labelled future features.
+The display milestone is frontend-only. `ForecastPanel` receives normalized
+query data and owns only a selected local-date key; it does not fetch data or
+duplicate forecast hours into state. `CurrentConditionsSummary`,
+`ForecastDayTabs`, `WaveForecastChart`, `WindForecastChart`, and
+`HourlyForecastList` are presentation boundaries beneath it. Changing a day
+therefore derives a different active slice without changing the TanStack query
+key, refetching, or touching MapLibre.
+
+The current summary sorts by the timestamp instant, selects the first entry at
+or after now, and falls back to the latest entry. Its label distinguishes a
+current, nearest-upcoming, or latest-available hour. Formatting uses the
+response timezone for display. Day grouping deliberately uses the calendar
+prefix of each validated offset-aware API timestamp, preserving the explicit
+New Zealand local date instead of converting it to a UTC or browser-local date.
+Available groups stay chronological, “Today” is chosen when present, and the
+first available group is the fallback. A selected key is retained across a
+same-spot refetch only while that day remains available, and a different
+`spotId` resets to the appropriate default.
+
+Chart series are memoized from the active day's hours only. Responsive SVG
+view boxes plot total wave, primary swell, optional meaningful secondary swell,
+sustained wind, and gusts from a zero baseline. Nulls remain gaps rather than
+zero or interpolated points. Line patterns, point shapes, legends, accessible
+names, sparse local-time ticks, and the textual hourly list keep the charts
+understandable without hover. The hourly list renders only the active day's
+chronological entries and shares the detail panel's single vertical scroll
+container.
+
+Formatting utilities preserve genuine zeroes, use restrained placeholders for
+missing individual metrics, and normalize the existing 16-point “coming from”
+direction convention. Empty chart series, an empty successful response,
+loading, and retryable API failure each have separate UI states. Retrieval time,
+model grid coordinates, Open-Meteo attribution, and the marine-safety note
+remain visible. Tide, rating, best-window, and AI features remain outside this
+boundary.
 
 ## Authentication flow
 

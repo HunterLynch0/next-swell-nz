@@ -620,10 +620,22 @@ describe('App', () => {
         name: 'Manu Bay surf spot details',
       }),
     ).toBeInTheDocument()
-    expect(await screen.findByText('Live forecast data')).toBeInTheDocument()
-    expect(screen.getByText('1.4 m')).toBeInTheDocument()
-    expect(screen.getByText('Surf rating coming next')).toBeInTheDocument()
+    expect(await screen.findByText('Surf forecast')).toBeInTheDocument()
+    expect(screen.getAllByText('1.4 m').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Surf rating coming next')).not.toBeInTheDocument()
     expect(screen.queryByText('8.4')).not.toBeInTheDocument()
+
+    const forecastRequestCount = () => vi.mocked(globalThis.fetch).mock.calls
+      .filter(([input]) => /\/api\/spots\/\d+\/forecast$/.test(String(input)))
+      .length
+    const requestCountBeforeDayChange = forecastRequestCount()
+    const dayTabs = within(
+      await screen.findByRole('tablist', { name: 'Forecast days' }),
+    ).getAllByRole('tab')
+
+    expect(dayTabs.length).toBeGreaterThan(1)
+    await user.click(dayTabs[1]!)
+    expect(forecastRequestCount()).toBe(requestCountBeforeDayChange)
   })
 
   it('selects an imported known spot and displays its metadata', async () => {
@@ -697,8 +709,8 @@ describe('App', () => {
       await within(knownSpots).findByRole('button', { name: /^New API Spot/ }),
     )
 
-    expect(await screen.findByText('Live forecast data')).toBeInTheDocument()
-    expect(screen.getByText('AI summary coming later')).toBeInTheDocument()
+    expect(await screen.findByText('Surf forecast')).toBeInTheDocument()
+    expect(screen.queryByText('AI summary coming later')).not.toBeInTheDocument()
     expect(screen.queryByText(/Prototype forecast/)).not.toBeInTheDocument()
   })
 
