@@ -22,6 +22,11 @@ import type {
   UserSpot,
 } from './features/spots/types'
 import {
+  createRegionOptions,
+  filterKnownSpots,
+  indexKnownSpots,
+} from './features/spots/spotSearch'
+import {
   createUserSpot,
   deleteUserSpot,
   updateUserSpot,
@@ -77,6 +82,9 @@ function changedUserSpotFields(
 function App() {
   const queryClient = useQueryClient()
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null)
+  const [searchText, setSearchText] = useState('')
+  const [selectedRegion, setSelectedRegion] = useState('')
+  const [showResultsRequest, setShowResultsRequest] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(
     () =>
       typeof window.matchMedia !== 'function' ||
@@ -116,6 +124,15 @@ function App() {
     () => (user !== null && token !== null ? (userSpotsQuery.data ?? []) : []),
     [token, user, userSpotsQuery.data],
   )
+  const indexedKnownSpots = useMemo(() => indexKnownSpots(spots), [spots])
+  const regionOptions = useMemo(
+    () => createRegionOptions(indexedKnownSpots),
+    [indexedKnownSpots],
+  )
+  const filteredKnownSpots = useMemo(
+    () => filterKnownSpots(indexedKnownSpots, searchText, selectedRegion),
+    [indexedKnownSpots, searchText, selectedRegion],
+  )
   const displaySpots = useMemo<DisplaySpot[]>(
     () => [...spots, ...userSpots],
     [spots, userSpots],
@@ -127,6 +144,16 @@ function App() {
   const editingSpot =
     userSpots.find((spot) => spot.id === editingSpotId) ?? null
   const forecastQuery = useSpotForecast(selectedSpot, token)
+
+  useEffect(() => {
+    if (
+      spotsQuery.isSuccess &&
+      selectedSpot?.spotType === 'KNOWN' &&
+      !filteredKnownSpots.some((spot) => spot.id === selectedSpot.id)
+    ) {
+      setSelectedSpotId(null)
+    }
+  }, [filteredKnownSpots, selectedSpot, spotsQuery.isSuccess])
 
   const createMutation = useMutation({
     mutationFn: (input: UserSpotInput) => {
@@ -268,6 +295,17 @@ function App() {
     setSidebarOpen(false)
   }, [openAuthPanel, token, user])
 
+  const handleShowResults = useCallback(() => {
+    setShowResultsRequest((request) => request + 1)
+
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 767px)').matches
+    ) {
+      setSidebarOpen(false)
+    }
+  }, [])
+
   const handlePlacementSelect = useCallback((location: MapLocation) => {
     setPendingLocation(location)
     setIsPlacementMode(false)
@@ -314,8 +352,9 @@ function App() {
         : 'success'
 
   return (
-    <div className="relative flex h-screen min-h-0 min-w-0 overflow-hidden bg-slate-950 text-slate-100">
+    <div className="relative flex h-dvh min-h-0 min-w-0 overflow-hidden bg-slate-950 text-slate-100">
       <Sidebar
+        filteredKnownSpots={filteredKnownSpots}
         isAuthenticated={user !== null}
         isOpen={sidebarOpen}
         knownSpotsEmptyMessage={
@@ -326,12 +365,30 @@ function App() {
               : 'No known surf spots are available.'
         }
         onAddSpot={handleAddSpot}
+        onClearFilters={() => {
+          setSearchText('')
+          setSelectedRegion('')
+        }}
+        onRetryKnownSpots={() => void spotsQuery.refetch()}
         onRetryUserSpots={() => void userSpotsQuery.refetch()}
+        onSearchTextChange={setSearchText}
         onSelectSpot={handleSelectSpot}
+        onShowResults={handleShowResults}
         onToggleOpen={() => setSidebarOpen((isOpen) => !isOpen)}
         onToggleStarred={toggleStarredSpot}
+        onSelectedRegionChange={setSelectedRegion}
+        regionOptions={regionOptions}
+        searchText={searchText}
         selectedSpotId={selectedSpotId}
+        selectedRegion={selectedRegion}
         spots={spots}
+        spotsState={
+          spotsQuery.isPending
+            ? 'loading'
+            : spotsQuery.isError
+              ? 'error'
+              : 'success'
+        }
         starredSpotIds={starredSpotIds}
         userSpots={userSpots}
         userSpotsState={userSpotsState}
@@ -341,13 +398,22 @@ function App() {
         <AuthPanel />
 
         <SurfMap
+          backendStatus={
+            healthQuery.isPending
+              ? 'checking'
+              : healthQuery.isError
+                ? 'unavailable'
+                : 'connected'
+          }
+          knownSpots={filteredKnownSpots}
           onPlacementSelect={handlePlacementSelect}
           onSelectSpot={handleSelectSpot}
           pendingLocation={pendingLocation}
           placementMode={isPlacementMode}
           selectedSpot={selectedSpot}
+          showResultsRequest={showResultsRequest}
           sidebarOpen={sidebarOpen}
-          spots={displaySpots}
+          userSpots={userSpots}
         />
 
         {spotsQuery.isPending && (
@@ -397,28 +463,6 @@ function App() {
             {favouriteError}
           </div>
         )}
-
-        <div
-          aria-live="polite"
-          className="absolute top-4 right-14 z-20 flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/88 px-3 py-2 text-xs text-slate-200 shadow-lg backdrop-blur md:right-16"
-          role="status"
-        >
-          <span
-            aria-hidden="true"
-            className={`size-2 rounded-full ${
-              healthQuery.isPending
-                ? 'animate-pulse bg-amber-300'
-                : healthQuery.isError
-                  ? 'bg-rose-400'
-                  : 'bg-emerald-400'
-            }`}
-          />
-          {healthQuery.isPending
-            ? 'Checking backend…'
-            : healthQuery.isError
-              ? 'Backend unavailable'
-              : 'Backend connected'}
-        </div>
 
         {pendingLocation !== null && (
           <UserSpotForm

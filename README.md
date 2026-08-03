@@ -272,6 +272,34 @@ owner-only editing and explicit-confirmation deletion. Escape, cancel, and
 logout remove temporary placement state. Private spot records are never written
 to localStorage and cannot be favourited.
 
+### Find known surf spots
+
+The **Known Spots** section filters the already-loaded public collection in the
+browser. Search is case-, whitespace-, partial-, and diacritic-insensitive and
+matches spot name, region, and subregion (plus slug internally). The compact
+region select is derived from public spot data: blank values are omitted,
+case-insensitive duplicates are collapsed, and the original cleaned labels are
+sorted alphabetically. Search and region filters combine, the matching count is
+announced, and clearing filters immediately restores every public known spot.
+
+Only matching known spots are written to the public MapLibre GeoJSON source.
+Private markers use a separate source and remain available through **My Spots**;
+they are not included in the result count and the public region filter never
+changes the private query. Selecting a result uses the existing details,
+favourite, forecast, and fly-to flows. If filters hide the selected public spot,
+its selection closes; a selected private spot remains selected.
+
+**Show results on map** is intentionally explicit, so typing never repeatedly
+moves the camera. One match flies to a close surf-spot view; multiple matches
+use responsive `fitBounds` padding and a safe maximum zoom. Switching between
+Aerial and Topographic restores the latest filtered public source and the
+unchanged private source after `style.load` without recreating the map.
+
+This client-side approach keeps interaction immediate for the current starter
+dataset and issues no search request per keystroke. If the catalogue grows far
+beyond a few hundred spots, the natural next step is a server-side search API
+with indexed fields and pagination while preserving this UI contract.
+
 ## Live forecast architecture
 
 React requests a forecast only after a spot is selected. Public known spots use:

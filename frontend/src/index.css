@@ -33,6 +33,38 @@ body {
   inset: 0;
 }
 
+.surf-map-shell {
+  --map-control-edge: 0.75rem;
+  --map-control-gap: 0.875rem;
+  --map-navigation-control-width: 2.625rem;
+}
+
+.map-overlay-toolbar {
+  position: absolute;
+  top: calc(var(--map-control-edge) + env(safe-area-inset-top));
+  right: calc(
+    var(--map-control-edge) + env(safe-area-inset-right) +
+      var(--map-navigation-control-width) + var(--map-control-gap)
+  );
+  pointer-events: none;
+}
+
+.surf-map-shell .maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin-top: calc(var(--map-control-edge) + env(safe-area-inset-top));
+  margin-right: calc(var(--map-control-edge) + env(safe-area-inset-right));
+}
+
+.surf-map-shell .maplibregl-ctrl-top-right .maplibregl-ctrl-group button {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+@media (max-width: 40rem) {
+  .surf-map-shell {
+    --map-control-gap: 0.75rem;
+  }
+}
+
 .surf-marker-root {
   width: 1.25rem;
   height: 1.25rem;

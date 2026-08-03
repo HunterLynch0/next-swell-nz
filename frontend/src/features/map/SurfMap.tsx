@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import mapLibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { Map as MapLibreMap } from 'maplibre-gl'
-import type { DisplaySpot } from '../spots/types'
+import type { DisplaySpot, SurfSpot, UserSpot } from '../spots/types'
 import {
   BASEMAP_MODE_LABELS,
   getBasemapStyle,
@@ -16,17 +16,22 @@ import {
   SELECTED_SPOT_ZOOM,
 } from './config'
 import {
+  PRIVATE_SPOT_LAYER_ID,
   SPOT_LAYER_ID,
   buildSpotFeatureCollection,
   ensureSpotLayers,
+  updatePrivateSpotSource,
   updateSpotSource,
 } from './spotLayers'
 
 maplibregl.setWorkerUrl(mapLibreWorkerUrl)
 
 interface SurfMapProps {
-  spots: readonly DisplaySpot[]
+  backendStatus: 'checking' | 'connected' | 'unavailable'
+  knownSpots: readonly SurfSpot[]
+  userSpots: readonly UserSpot[]
   selectedSpot: DisplaySpot | null
+  showResultsRequest: number
   sidebarOpen: boolean
   placementMode: boolean
   pendingLocation: { latitude: number; longitude: number } | null
@@ -136,8 +141,11 @@ function fitNewZealandCamera(
 }
 
 export function SurfMap({
-  spots,
+  backendStatus,
+  knownSpots,
+  userSpots,
   selectedSpot,
+  showResultsRequest,
   sidebarOpen,
   placementMode,
   pendingLocation,
@@ -154,25 +162,34 @@ export function SurfMap({
   const hasInitialCameraFitRef = useRef(false)
   const preserveCurrentCameraRef = useRef(false)
   const previousSidebarOpenRef = useRef(sidebarOpen)
-  const spotsRef = useRef(spots)
+  const spotsRef = useRef<readonly DisplaySpot[]>([
+    ...knownSpots,
+    ...userSpots,
+  ])
   const onSelectSpotRef = useRef(onSelectSpot)
   const placementModeRef = useRef(placementMode)
-  const spotDataRef = useRef(
-    buildSpotFeatureCollection(spots, selectedSpot?.id ?? null),
+  const knownSpotData = useMemo(
+    () => buildSpotFeatureCollection(knownSpots, selectedSpot?.id ?? null),
+    [knownSpots, selectedSpot?.id],
   )
+  const privateSpotData = useMemo(
+    () => buildSpotFeatureCollection(userSpots, selectedSpot?.id ?? null),
+    [selectedSpot?.id, userSpots],
+  )
+  const knownSpotDataRef = useRef(knownSpotData)
+  const privateSpotDataRef = useRef(privateSpotData)
+  const handledShowResultsRequestRef = useRef(0)
   const [isLoading, setIsLoading] = useState(true)
   const [isStyleLoading, setIsStyleLoading] = useState(false)
   const [retryAttempt, setRetryAttempt] = useState(0)
   const [failure, setFailure] = useState<BasemapFailure | null>(null)
 
   selectedModeRef.current = mapMode
-  spotsRef.current = spots
+  spotsRef.current = [...knownSpots, ...userSpots]
   onSelectSpotRef.current = onSelectSpot
   placementModeRef.current = placementMode
-  spotDataRef.current = buildSpotFeatureCollection(
-    spots,
-    selectedSpot?.id ?? null,
-  )
+  knownSpotDataRef.current = knownSpotData
+  privateSpotDataRef.current = privateSpotData
 
   useEffect(() => {
     const mapContainer = mapContainerRef.current
@@ -200,7 +217,11 @@ export function SurfMap({
       }
 
       activeRequest.pending = false
-      ensureSpotLayers(map, spotDataRef.current)
+      ensureSpotLayers(
+        map,
+        knownSpotDataRef.current,
+        privateSpotDataRef.current,
+      )
       setIsLoading(false)
       setIsStyleLoading(false)
       setFailure(null)
@@ -312,9 +333,11 @@ export function SurfMap({
       map.on('load', handleLoad)
       map.on('error', handleError)
       map.on('movestart', handleMoveStart)
-      map.on('click', SPOT_LAYER_ID, handleSpotClick)
-      map.on('mouseenter', SPOT_LAYER_ID, handleSpotMouseEnter)
-      map.on('mouseleave', SPOT_LAYER_ID, handleSpotMouseLeave)
+      for (const layerId of [SPOT_LAYER_ID, PRIVATE_SPOT_LAYER_ID]) {
+        map.on('click', layerId, handleSpotClick)
+        map.on('mouseenter', layerId, handleSpotMouseEnter)
+        map.on('mouseleave', layerId, handleSpotMouseLeave)
+      }
 
       resizeObserver = new ResizeObserver(() => {
         console.info('MapLibre container dimensions:', {
@@ -349,9 +372,11 @@ export function SurfMap({
         map.off('load', handleLoad)
         map.off('error', handleError)
         map.off('movestart', handleMoveStart)
-        map.off('click', SPOT_LAYER_ID, handleSpotClick)
-        map.off('mouseenter', SPOT_LAYER_ID, handleSpotMouseEnter)
-        map.off('mouseleave', SPOT_LAYER_ID, handleSpotMouseLeave)
+        for (const layerId of [SPOT_LAYER_ID, PRIVATE_SPOT_LAYER_ID]) {
+          map.off('click', layerId, handleSpotClick)
+          map.off('mouseenter', layerId, handleSpotMouseEnter)
+          map.off('mouseleave', layerId, handleSpotMouseLeave)
+        }
         map.remove()
         mapRef.current = null
         activeStyleRequestRef.current = null
@@ -417,7 +442,11 @@ export function SurfMap({
       }
 
       currentRequest.pending = false
-      ensureSpotLayers(map, spotDataRef.current)
+      ensureSpotLayers(
+        map,
+        knownSpotDataRef.current,
+        privateSpotDataRef.current,
+      )
       map.jumpTo(camera)
       setIsLoading(false)
       setIsStyleLoading(false)
@@ -458,8 +487,18 @@ export function SurfMap({
       return
     }
 
-    updateSpotSource(map, spotDataRef.current)
-  }, [isLoading, onSelectSpot, selectedSpot?.id, spots])
+    updateSpotSource(map, knownSpotData)
+  }, [isLoading, knownSpotData])
+
+  useEffect(() => {
+    const map = mapRef.current
+
+    if (map === null || isLoading) {
+      return
+    }
+
+    updatePrivateSpotSource(map, privateSpotData)
+  }, [isLoading, privateSpotData])
 
   useEffect(() => {
     const map = mapRef.current
@@ -532,6 +571,62 @@ export function SurfMap({
       essential: true,
     })
   }, [selectedSpot])
+
+  useEffect(() => {
+    const map = mapRef.current
+    const container = mapContainerRef.current
+
+    if (
+      map === null ||
+      container === null ||
+      isLoading ||
+      showResultsRequest === 0 ||
+      handledShowResultsRequestRef.current === showResultsRequest
+    ) {
+      return
+    }
+
+    handledShowResultsRequestRef.current = showResultsRequest
+
+    if (knownSpots.length === 0) {
+      return
+    }
+
+    preserveCurrentCameraRef.current = true
+
+    if (knownSpots.length === 1) {
+      const [spot] = knownSpots
+      map.flyTo({
+        center: [spot.longitude, spot.latitude],
+        zoom: SELECTED_SPOT_ZOOM,
+        bearing: map.getBearing(),
+        pitch: map.getPitch(),
+        duration: 1000,
+        essential: true,
+      })
+      return
+    }
+
+    const bounds = new maplibregl.LngLatBounds()
+
+    for (const spot of knownSpots) {
+      bounds.extend([spot.longitude, spot.latitude])
+    }
+
+    const compact = container.clientWidth < 720
+    map.fitBounds(bounds, {
+      padding: {
+        top: compact ? 76 : 64,
+        right: compact ? 24 : 48,
+        bottom: compact ? 32 : 48,
+        left: compact ? 24 : sidebarOpen ? 56 : 48,
+      },
+      duration: 1000,
+      maxZoom: SELECTED_SPOT_ZOOM,
+      bearing: map.getBearing(),
+      pitch: map.getPitch(),
+    })
+  }, [isLoading, knownSpots, showResultsRequest, sidebarOpen])
 
   useEffect(() => {
     if (previousSidebarOpenRef.current === sidebarOpen) {
@@ -609,44 +704,87 @@ export function SurfMap({
 
   const alternateMode: BasemapMode =
     mapMode === 'aerial' ? 'topographic' : 'aerial'
+  const backendStatusContent = {
+    checking: {
+      accessibleLabel: 'Checking backend connection',
+      compactLabel: 'Checking…',
+      fullLabel: 'Checking backend…',
+      indicatorClass: 'animate-pulse bg-amber-300',
+    },
+    connected: {
+      accessibleLabel: 'Backend connected',
+      compactLabel: 'Connected',
+      fullLabel: 'Connected',
+      indicatorClass: 'bg-emerald-400',
+    },
+    unavailable: {
+      accessibleLabel: 'Backend unavailable',
+      compactLabel: 'Unavailable',
+      fullLabel: 'Backend unavailable',
+      indicatorClass: 'bg-rose-400',
+    },
+  }[backendStatus]
 
   return (
     <section
       aria-label="Interactive New Zealand surf map"
-      className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-cyan-950"
+      className="surf-map-shell relative min-h-0 min-w-0 flex-1 overflow-hidden bg-cyan-950"
     >
       <div className="surf-map-container" ref={mapContainerRef} />
 
       <div
-        aria-label="Basemap"
-        className="absolute top-16 right-3 z-50 flex rounded-lg border border-white/20 bg-slate-950/88 p-1 text-xs shadow-xl backdrop-blur"
-        role="group"
+        className="map-overlay-toolbar pointer-events-none z-40 flex flex-col items-end gap-2"
+        data-testid="map-toolbar"
       >
-        {(['aerial', 'topographic'] as const).map((mode) => (
-          <button
-            aria-pressed={mapMode === mode}
-            className={`rounded-md px-2.5 py-1.5 font-medium transition ${
-              mapMode === mode
-                ? 'bg-white text-slate-950'
-                : 'text-slate-200 hover:bg-white/10'
-            }`}
-            key={mode}
-            onClick={() => handleModeChange(mode)}
-            type="button"
-          >
-            {BASEMAP_MODE_LABELS[mode]}
-          </button>
-        ))}
-      </div>
-
-      {isStyleLoading && (
         <div
-          className="pointer-events-none absolute top-28 right-3 z-40 rounded-lg border border-white/15 bg-slate-950/88 px-3 py-2 text-xs text-slate-100 shadow-lg"
+          aria-label={backendStatusContent.accessibleLabel}
+          aria-live="polite"
+          className="pointer-events-auto flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/88 px-2.5 text-xs text-slate-200 shadow-lg backdrop-blur"
           role="status"
         >
-          Loading {BASEMAP_MODE_LABELS[mapMode].toLowerCase()} basemap…
+          <span
+            aria-hidden="true"
+            className={`size-2 rounded-full ${backendStatusContent.indicatorClass}`}
+          />
+          <span aria-hidden="true" className="hidden sm:inline">
+            {backendStatusContent.fullLabel}
+          </span>
+          <span aria-hidden="true" className="sm:hidden">
+            {backendStatusContent.compactLabel}
+          </span>
         </div>
-      )}
+
+        <div
+          aria-label="Basemap"
+          className="pointer-events-auto flex rounded-lg border border-white/20 bg-slate-950/88 p-0.5 text-xs shadow-lg backdrop-blur"
+          role="group"
+        >
+          {(['aerial', 'topographic'] as const).map((mode) => (
+            <button
+              aria-pressed={mapMode === mode}
+              className={`h-10 rounded-md px-2.5 font-medium transition ${
+                mapMode === mode
+                  ? 'bg-white text-slate-950'
+                  : 'text-slate-200 hover:bg-white/10'
+              }`}
+              key={mode}
+              onClick={() => handleModeChange(mode)}
+              type="button"
+            >
+              {BASEMAP_MODE_LABELS[mode]}
+            </button>
+          ))}
+        </div>
+
+        {isStyleLoading && (
+          <div
+            className="pointer-events-none rounded-lg border border-white/15 bg-slate-950/88 px-2.5 py-1.5 text-xs text-slate-100 shadow-lg"
+            role="status"
+          >
+            Loading {BASEMAP_MODE_LABELS[mapMode].toLowerCase()} basemap…
+          </div>
+        )}
+      </div>
 
       {placementMode && pendingLocation === null && (
         <div

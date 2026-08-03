@@ -222,10 +222,10 @@ than replacing it with a dashboard. Sidebar search, marker selection, fly-to,
 responsive layout, live forecast details, and backend health remain intact.
 
 Authenticated private spots use a separate TanStack Query key and a distinct
-**My Spots** section. They are combined with public spots only at the map display
-boundary. MapLibre itself remains a single long-lived instance. Known and
-private spots share one GeoJSON source and canvas-rendered circle layers; spot
-or selection changes update that source with `setData`. Known spots remain cyan,
+**My Spots** section. MapLibre remains a single long-lived instance, but known
+and private spots use separate GeoJSON sources and canvas-rendered circle
+layers. Public filtering therefore updates only the known source with `setData`;
+the private source is not regenerated or removed. Known spots remain cyan,
 private spots remain purple, and selection is carried as a GeoJSON property.
 This keeps 100-plus permanent spots in the WebGL render cycle rather than
 creating one React component or HTML marker per record. The single temporary
@@ -238,6 +238,48 @@ Cancel, Escape, and logout remove placement state. Logging out also removes
 private records from the displayed spot set immediately, even if their
 authenticated query remains cached. Private spots are not sent through the
 favourite hook and are never stored in localStorage.
+
+## Frontend spot discovery flow
+
+The public `['spots']` TanStack Query still fetches the full known-spot
+collection once. `App` owns only `searchText` and `selectedRegion`. A memoized
+search index stores one normalized searchable string and one normalized region
+per public spot; another derived value filters the original spot objects without
+mutating query data or copying the result into state. Text normalization trims
+edges, collapses repeated whitespace, lowercases, and removes Unicode combining
+marks. Name, region, subregion, and internal slug are searchable.
+
+Region options come from the same public index. Blank regions are discarded,
+normalized values provide case-insensitive identity, the first clean source
+label is retained, and `localeCompare` orders labels. Private spots never enter
+this index, option list, filter, or matching count; their authenticated query
+and **My Spots** workflow remain independent.
+
+The filtered public collection feeds both the sidebar result list and known-spot
+GeoJSON builder. Public-only changes call `setData` on the existing known source;
+private-only changes call `setData` on the existing private source. During a
+basemap change, the active `style.load` callback restores both sources from refs
+holding the latest filtered public and authorized private data. Point handlers
+for both stable layer IDs are registered once when the map is constructed, not
+during filtering or style restoration.
+
+Selection remains a database ID resolved against the complete authorized public
+and private collections. An effect clears a selected public spot when it leaves
+the filtered result, closing its details and forecast view. Public filters do
+not clear a private selection. Choosing a result continues through the existing
+selection, details, forecast, favourite, and map fly-to flow.
+
+Typing updates GeoJSON but never reframes the camera. The explicit show-results
+sequence is the camera boundary: zero results are ignored, one result uses
+`flyTo`, and multiple results extend a MapLibre `LngLatBounds` and call
+`fitBounds` with responsive padding and a maximum zoom. A sequence guard
+prevents later filter renders from replaying the camera action.
+
+Client-side filtering is appropriate for the current roughly 100-record dataset
+and has test coverage at 500 records. A substantially larger catalogue should
+move normalization and search to an indexed backend query with pagination while
+retaining private/public separation and avoiding a request on every raw
+keystroke.
 
 ## Basemap provider boundary
 
@@ -257,10 +299,10 @@ Changing modes calls `setStyle` on the existing MapLibre instance. The current
 center, zoom, bearing, and pitch are captured and restored after `style.load`.
 Navigation controls, delegated spot interactions, ResizeObserver integration,
 and the temporary placement marker remain attached. Because `setStyle` removes
-custom style content, each active `style.load` restores the latest spot GeoJSON
-source and circle layers. Delegated layer handlers are registered once on the
-map rather than once per style. A small non-opaque status appears during style
-loading.
+custom style content, each active `style.load` restores the latest filtered
+known source, unchanged private source, and both circle-layer pairs. Delegated
+layer handlers are registered once on the map rather than once per style. A
+small non-opaque status appears during style loading.
 
 The safe preference value (`aerial` or `topographic`) is stored under a
 map-specific localStorage key. Unknown values or unavailable localStorage fall

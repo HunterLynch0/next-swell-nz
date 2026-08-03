@@ -1,10 +1,13 @@
 import { StrictMode } from 'react'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DisplaySpot } from '../spots/types'
+import type { SurfSpot, UserSpot } from '../spots/types'
 import { BASEMAP_MODE_STORAGE_KEY } from './basemaps'
 import {
+  PRIVATE_SPOT_HALO_LAYER_ID,
+  PRIVATE_SPOT_LAYER_ID,
+  PRIVATE_SPOT_SOURCE_ID,
   SPOT_HALO_LAYER_ID,
   SPOT_LAYER_ID,
   SPOT_SOURCE_ID,
@@ -20,6 +23,8 @@ interface MockMapInstance {
   styleCalls: unknown[]
   jumpCalls: unknown[]
   fitBoundsCalls: Array<{ bounds: unknown; options: unknown }>
+  flyToCalls: unknown[]
+  controls: Array<{ control: unknown; position: string | undefined }>
   handlers: Map<string, Set<EventHandler>>
   sources: Map<string, MockGeoJSONSource>
   layers: Map<string, Record<string, unknown>>
@@ -58,6 +63,11 @@ vi.mock('maplibre-gl', () => {
     readonly styleCalls: unknown[] = []
     readonly jumpCalls: unknown[] = []
     readonly fitBoundsCalls: Array<{ bounds: unknown; options: unknown }> = []
+    readonly flyToCalls: unknown[] = []
+    readonly controls: Array<{
+      control: unknown
+      position: string | undefined
+    }> = []
     readonly sources = new globalThis.Map<string, MockGeoJSONSource>()
     readonly layers = new globalThis.Map<string, Record<string, unknown>>()
     readonly sourceAddCalls: string[] = []
@@ -70,7 +80,8 @@ vi.mock('maplibre-gl', () => {
       maplibreState.maps.push(this)
     }
 
-    addControl() {
+    addControl(control: unknown, position?: string) {
+      this.controls.push({ control, position })
       return this
     }
 
@@ -204,7 +215,8 @@ vi.mock('maplibre-gl', () => {
       return this
     }
 
-    flyTo() {
+    flyTo(options: unknown) {
+      this.flyToCalls.push(options)
       return this
     }
 
@@ -241,15 +253,25 @@ vi.mock('maplibre-gl', () => {
     }
   }
 
+  class MockLngLatBounds {
+    readonly coordinates: unknown[] = []
+
+    extend(coordinate: unknown) {
+      this.coordinates.push(coordinate)
+      return this
+    }
+  }
+
   return {
     Map: MockMap,
     Marker: MockMarker,
+    LngLatBounds: MockLngLatBounds,
     NavigationControl: class {},
     setWorkerUrl: (url: string) => maplibreState.workerUrls.push(url),
   }
 })
 
-const KNOWN_SPOT: DisplaySpot = {
+const KNOWN_SPOT: SurfSpot = {
   id: 1,
   slug: 'piha',
   name: 'Piha',
@@ -260,7 +282,7 @@ const KNOWN_SPOT: DisplaySpot = {
   visibility: 'PUBLIC',
 }
 
-const PRIVATE_SPOT: DisplaySpot = {
+const PRIVATE_SPOT: UserSpot = {
   id: 31,
   slug: 'secret-reef-a1b2c3d4',
   name: 'Secret Reef',
@@ -272,8 +294,6 @@ const PRIVATE_SPOT: DisplaySpot = {
   createdAt: '2026-07-30T00:00:00Z',
   updatedAt: '2026-07-30T00:00:00Z',
 }
-
-const SPOTS = [KNOWN_SPOT, PRIVATE_SPOT] as const
 
 function currentMap(): MockMapInstance {
   const map = maplibreState.maps.at(-1)
@@ -289,8 +309,11 @@ function renderMap(
   overrides: Partial<Parameters<typeof SurfMap>[0]> = {},
 ) {
   const props: Parameters<typeof SurfMap>[0] = {
-    spots: SPOTS,
+    backendStatus: 'connected',
+    knownSpots: [KNOWN_SPOT],
+    userSpots: [PRIVATE_SPOT],
     selectedSpot: PRIVATE_SPOT,
+    showResultsRequest: 0,
     sidebarOpen: true,
     placementMode: false,
     pendingLocation: null,
@@ -393,6 +416,47 @@ describe('SurfMap basemap modes', () => {
     expect(mapContainer).toBeInTheDocument()
   })
 
+  it('groups backend status and basemap controls beside native navigation', async () => {
+    const user = userEvent.setup()
+    const rendered = renderMap()
+    const map = currentMap()
+    const toolbar = screen.getByTestId('map-toolbar')
+    const basemap = within(toolbar).getByRole('group', { name: 'Basemap' })
+
+    expect(toolbar).toHaveClass('map-overlay-toolbar', 'pointer-events-none')
+    expect(toolbar).not.toHaveClass('top-16', 'right-3', 'z-50')
+    expect(
+      within(toolbar).getByRole('status', { name: 'Backend connected' }),
+    ).toBeInTheDocument()
+    expect(within(toolbar).getAllByText('Connected')).not.toHaveLength(0)
+    expect(basemap).toHaveClass('pointer-events-auto')
+    expect(toolbar.querySelector('.maplibregl-ctrl')).not.toBeInTheDocument()
+    expect(map.controls).toEqual([
+      expect.objectContaining({ position: 'top-right' }),
+    ])
+
+    await user.click(within(basemap).getByRole('button', {
+      name: 'Topographic',
+    }))
+    expect(
+      within(basemap).getByRole('button', { name: 'Topographic' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    rendered.rerender(
+      <SurfMap
+        {...rendered.props}
+        backendStatus="unavailable"
+        sidebarOpen={false}
+      />,
+    )
+
+    expect(currentMap()).toBe(map)
+    expect(map.controls).toHaveLength(1)
+    expect(
+      within(toolbar).getByRole('status', { name: 'Backend unavailable' }),
+    ).toBeInTheDocument()
+  })
+
   it('refits after sidebar layout changes without resetting a user-moved camera', () => {
     vi.useFakeTimers()
 
@@ -450,15 +514,21 @@ describe('SurfMap basemap modes', () => {
 
     act(() => map.emit('load'))
     const sourceBeforeSwitch = map.sources.get(SPOT_SOURCE_ID)
+    const privateSourceBeforeSwitch = map.sources.get(PRIVATE_SPOT_SOURCE_ID)
     const sourceDataBeforeSwitch = sourceBeforeSwitch?.data as {
       features: Array<{ properties: { id: number; selected: boolean } }>
     }
     const haloLayer = map.layers.get(SPOT_HALO_LAYER_ID)
     const pointLayer = map.layers.get(SPOT_LAYER_ID)
+    const privateHaloLayer = map.layers.get(PRIVATE_SPOT_HALO_LAYER_ID)
+    const privatePointLayer = map.layers.get(PRIVATE_SPOT_LAYER_ID)
     const pendingMarkers = [...maplibreState.markers] as MockMarkerInstance[]
-    expect(sourceDataBeforeSwitch.features).toHaveLength(2)
+    expect(sourceDataBeforeSwitch.features).toHaveLength(1)
+    const privateSourceDataBeforeSwitch = privateSourceBeforeSwitch?.data as {
+      features: Array<{ properties: { id: number; selected: boolean } }>
+    }
     expect(
-      sourceDataBeforeSwitch.features.find(
+      privateSourceDataBeforeSwitch.features.find(
         (feature) => feature.properties.id === PRIVATE_SPOT.id,
       )?.properties.selected,
     ).toBe(true)
@@ -478,14 +548,19 @@ describe('SurfMap basemap modes', () => {
       type: 'circle',
       source: SPOT_SOURCE_ID,
       paint: {
-        'circle-color': [
-          'match',
-          ['get', 'spotType'],
-          'USER_CREATED',
-          '#8b5cf6',
-          '#22d3ee',
-        ],
+        'circle-color': '#22d3ee',
         'circle-stroke-color': '#ffffff',
+      },
+    })
+    expect(privateHaloLayer).toMatchObject({
+      type: 'circle',
+      source: PRIVATE_SPOT_SOURCE_ID,
+    })
+    expect(privatePointLayer).toMatchObject({
+      type: 'circle',
+      source: PRIVATE_SPOT_SOURCE_ID,
+      paint: {
+        'circle-color': '#8b5cf6',
       },
     })
     expect(pendingMarkers).toHaveLength(1)
@@ -498,12 +573,14 @@ describe('SurfMap basemap modes', () => {
     ])
     expect(screen.getByText('Loading topographic basemap…')).toBeInTheDocument()
     expect(map.sources.has(SPOT_SOURCE_ID)).toBe(false)
+    expect(map.sources.has(PRIVATE_SPOT_SOURCE_ID)).toBe(false)
     expect(maplibreState.markers).toHaveLength(1)
     expect(pendingMarkers[0].removed).toBe(false)
 
     act(() => map.emit('style.load'))
 
     const restoredSource = map.sources.get(SPOT_SOURCE_ID)
+    const restoredPrivateSource = map.sources.get(PRIVATE_SPOT_SOURCE_ID)
     const restoredData = restoredSource?.data as {
       features: Array<{ properties: { id: number; selected: boolean } }>
     }
@@ -519,9 +596,12 @@ describe('SurfMap basemap modes', () => {
       },
     ])
     expect(map.fitBoundsCalls).toHaveLength(1)
-    expect(restoredData.features).toHaveLength(2)
+    expect(restoredData.features).toHaveLength(1)
+    const restoredPrivateData = restoredPrivateSource?.data as {
+      features: Array<{ properties: { id: number; selected: boolean } }>
+    }
     expect(
-      restoredData.features.find(
+      restoredPrivateData.features.find(
         (feature) => feature.properties.id === PRIVATE_SPOT.id,
       )?.properties.selected,
     ).toBe(true)
@@ -537,6 +617,9 @@ describe('SurfMap basemap modes', () => {
     expect(map.handlers.get(`click:${SPOT_LAYER_ID}`)?.size).toBe(1)
     expect(map.handlers.get(`mouseenter:${SPOT_LAYER_ID}`)?.size).toBe(1)
     expect(map.handlers.get(`mouseleave:${SPOT_LAYER_ID}`)?.size).toBe(1)
+    expect(map.handlers.get(`click:${PRIVATE_SPOT_LAYER_ID}`)?.size).toBe(1)
+    expect(map.handlers.get(`mouseenter:${PRIVATE_SPOT_LAYER_ID}`)?.size).toBe(1)
+    expect(map.handlers.get(`mouseleave:${PRIVATE_SPOT_LAYER_ID}`)?.size).toBe(1)
     expect(
       screen.getByRole('button', { name: 'Topographic' }),
     ).toHaveAttribute('aria-pressed', 'true')
@@ -554,7 +637,7 @@ describe('SurfMap basemap modes', () => {
       longitude: 166 + index * 0.1,
     }))
 
-    renderMap({ spots: knownSpots, selectedSpot: null })
+    renderMap({ knownSpots, userSpots: [], selectedSpot: null })
     const map = currentMap()
     act(() => map.emit('load'))
 
@@ -585,7 +668,7 @@ describe('SurfMap basemap modes', () => {
 
     act(() => map.emit('load'))
     act(() =>
-      map.emitLayer('click', SPOT_LAYER_ID, {
+      map.emitLayer('click', PRIVATE_SPOT_LAYER_ID, {
         features: [{ properties: { id: PRIVATE_SPOT.id } }],
         preventDefault,
       }),
@@ -639,10 +722,12 @@ describe('SurfMap basemap modes', () => {
 
     act(() => map.emit('load'))
     const source = map.sources.get(SPOT_SOURCE_ID)
+    const privateSource = map.sources.get(PRIVATE_SPOT_SOURCE_ID)
 
     if (source === undefined) {
       throw new Error('Expected the spot GeoJSON source')
     }
+    const privateSetDataCount = privateSource?.setDataCalls.length ?? 0
 
     const updatedKnownSpot = {
       ...KNOWN_SPOT,
@@ -652,7 +737,7 @@ describe('SurfMap basemap modes', () => {
     rendered.rerender(
       <SurfMap
         {...rendered.props}
-        spots={[updatedKnownSpot, PRIVATE_SPOT]}
+        knownSpots={[updatedKnownSpot]}
       />,
     )
 
@@ -664,6 +749,7 @@ describe('SurfMap basemap modes', () => {
     }
     expect(maplibreState.maps).toHaveLength(1)
     expect(source.setDataCalls.length).toBeGreaterThan(0)
+    expect(privateSource?.setDataCalls).toHaveLength(privateSetDataCount)
     expect(
       latestData.features.find(
         (feature) => feature.properties.id === KNOWN_SPOT.id,
@@ -675,6 +761,66 @@ describe('SurfMap basemap modes', () => {
       properties: {
         name: 'Updated Piha',
       },
+    })
+  })
+
+  it('reframes only for explicit one-result and multi-result requests', () => {
+    const secondKnownSpot: SurfSpot = {
+      ...KNOWN_SPOT,
+      id: 2,
+      slug: 'makorori-point',
+      name: 'Makorori Point',
+      latitude: -38.65,
+      longitude: 178.14,
+    }
+    const rendered = renderMap({
+      knownSpots: [KNOWN_SPOT],
+      selectedSpot: null,
+    })
+    const map = currentMap()
+
+    act(() => map.emit('load'))
+    rendered.rerender(
+      <SurfMap {...rendered.props} showResultsRequest={1} />,
+    )
+
+    expect(map.flyToCalls).toEqual([
+      expect.objectContaining({
+        center: [KNOWN_SPOT.longitude, KNOWN_SPOT.latitude],
+        zoom: 11,
+      }),
+    ])
+
+    rendered.rerender(
+      <SurfMap
+        {...rendered.props}
+        knownSpots={[KNOWN_SPOT, secondKnownSpot]}
+        showResultsRequest={1}
+      />,
+    )
+    expect(map.flyToCalls).toHaveLength(1)
+    expect(map.fitBoundsCalls).toHaveLength(1)
+
+    rendered.rerender(
+      <SurfMap
+        {...rendered.props}
+        knownSpots={[KNOWN_SPOT, secondKnownSpot]}
+        showResultsRequest={2}
+      />,
+    )
+
+    expect(map.fitBoundsCalls).toHaveLength(2)
+    expect(map.fitBoundsCalls[1].bounds).toMatchObject({
+      coordinates: [
+        [KNOWN_SPOT.longitude, KNOWN_SPOT.latitude],
+        [secondKnownSpot.longitude, secondKnownSpot.latitude],
+      ],
+    })
+    expect(map.fitBoundsCalls[1].options).toMatchObject({
+      duration: 1000,
+      maxZoom: 11,
+      bearing: 24,
+      pitch: 35,
     })
   })
 
@@ -740,13 +886,16 @@ describe('SurfMap basemap modes', () => {
     const { unmount } = render(
       <StrictMode>
         <SurfMap
+          backendStatus="connected"
           onPlacementSelect={vi.fn()}
           onSelectSpot={vi.fn()}
           pendingLocation={null}
           placementMode={false}
           selectedSpot={null}
+          showResultsRequest={0}
           sidebarOpen
-          spots={SPOTS}
+          knownSpots={[KNOWN_SPOT]}
+          userSpots={[PRIVATE_SPOT]}
         />
       </StrictMode>,
     )
@@ -813,7 +962,9 @@ describe('SurfMap basemap modes', () => {
     const selector = screen.getByRole('group', { name: 'Basemap' })
     const alert = screen.getByRole('alert')
     expect(selector).toBeVisible()
-    expect(selector).toHaveClass('z-50')
+    expect(selector.closest('[data-testid="map-toolbar"]')).toHaveClass(
+      'z-40',
+    )
     expect(alert).toHaveClass('pointer-events-none', 'z-30')
     expect(alert).toHaveTextContent(
       'Topographic basemap data could not be loaded.',

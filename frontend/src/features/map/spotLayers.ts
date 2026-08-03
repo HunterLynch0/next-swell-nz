@@ -5,6 +5,9 @@ import type { DisplaySpot } from '../spots/types'
 export const SPOT_SOURCE_ID = 'surf-spots'
 export const SPOT_HALO_LAYER_ID = 'surf-spots-halo'
 export const SPOT_LAYER_ID = 'surf-spots-points'
+export const PRIVATE_SPOT_SOURCE_ID = 'private-surf-spots'
+export const PRIVATE_SPOT_HALO_LAYER_ID = 'private-surf-spots-halo'
+export const PRIVATE_SPOT_LAYER_ID = 'private-surf-spots-points'
 
 export interface SpotFeatureProperties {
   id: number
@@ -53,35 +56,54 @@ export function buildSpotFeatureCollection(
   }
 }
 
-export function updateSpotSource(
+function updateSource(
   map: MapLibreMap,
+  sourceId: string,
   data: SpotFeatureCollection,
 ): void {
-  const source = map.getSource(SPOT_SOURCE_ID)
+  const source = map.getSource(sourceId)
 
   if (source !== undefined) {
     void (source as GeoJSONSource).setData(data)
   }
 }
 
-export function ensureSpotLayers(
+export function updateSpotSource(
   map: MapLibreMap,
   data: SpotFeatureCollection,
 ): void {
-  if (map.getSource(SPOT_SOURCE_ID) === undefined) {
-    map.addSource(SPOT_SOURCE_ID, {
+  updateSource(map, SPOT_SOURCE_ID, data)
+}
+
+export function updatePrivateSpotSource(
+  map: MapLibreMap,
+  data: SpotFeatureCollection,
+): void {
+  updateSource(map, PRIVATE_SPOT_SOURCE_ID, data)
+}
+
+function ensureSpotCollection(
+  map: MapLibreMap,
+  data: SpotFeatureCollection,
+  sourceId: string,
+  haloLayerId: string,
+  pointLayerId: string,
+  pointColor: string,
+): void {
+  if (map.getSource(sourceId) === undefined) {
+    map.addSource(sourceId, {
       type: 'geojson',
       data,
     })
   } else {
-    updateSpotSource(map, data)
+    updateSource(map, sourceId, data)
   }
 
-  if (map.getLayer(SPOT_HALO_LAYER_ID) === undefined) {
+  if (map.getLayer(haloLayerId) === undefined) {
     map.addLayer({
-      id: SPOT_HALO_LAYER_ID,
+      id: haloLayerId,
       type: 'circle',
-      source: SPOT_SOURCE_ID,
+      source: sourceId,
       layout: {
         'circle-sort-key': [
           'case',
@@ -109,11 +131,11 @@ export function ensureSpotLayers(
     })
   }
 
-  if (map.getLayer(SPOT_LAYER_ID) === undefined) {
+  if (map.getLayer(pointLayerId) === undefined) {
     map.addLayer({
-      id: SPOT_LAYER_ID,
+      id: pointLayerId,
       type: 'circle',
-      source: SPOT_SOURCE_ID,
+      source: sourceId,
       layout: {
         'circle-sort-key': [
           'case',
@@ -129,16 +151,33 @@ export function ensureSpotLayers(
           9,
           7,
         ],
-        'circle-color': [
-          'match',
-          ['get', 'spotType'],
-          'USER_CREATED',
-          '#8b5cf6',
-          '#22d3ee',
-        ],
+        'circle-color': pointColor,
         'circle-stroke-color': '#ffffff',
         'circle-stroke-width': 2,
       },
     })
   }
+}
+
+export function ensureSpotLayers(
+  map: MapLibreMap,
+  knownData: SpotFeatureCollection,
+  privateData: SpotFeatureCollection,
+): void {
+  ensureSpotCollection(
+    map,
+    knownData,
+    SPOT_SOURCE_ID,
+    SPOT_HALO_LAYER_ID,
+    SPOT_LAYER_ID,
+    '#22d3ee',
+  )
+  ensureSpotCollection(
+    map,
+    privateData,
+    PRIVATE_SPOT_SOURCE_ID,
+    PRIVATE_SPOT_HALO_LAYER_ID,
+    PRIVATE_SPOT_LAYER_ID,
+    '#8b5cf6',
+  )
 }

@@ -82,13 +82,17 @@ function forecastResponse(spotId: number, spotName: string, hourCount = 25) {
 
 vi.mock('./features/map/SurfMap', () => ({
   SurfMap: ({
-    spots,
+    knownSpots,
+    userSpots,
     selectedSpot,
     placementMode,
     pendingLocation,
     onPlacementSelect,
+    showResultsRequest,
+    backendStatus,
   }: {
-    spots: readonly DisplaySpot[]
+    knownSpots: readonly DisplaySpot[]
+    userSpots: readonly DisplaySpot[]
     selectedSpot: DisplaySpot | null
     placementMode: boolean
     pendingLocation: { latitude: number; longitude: number } | null
@@ -96,9 +100,24 @@ vi.mock('./features/map/SurfMap', () => ({
       latitude: number
       longitude: number
     }) => void
-  }) => (
+    showResultsRequest: number
+    backendStatus: 'checking' | 'connected' | 'unavailable'
+  }) => {
+    const spots = [...knownSpots, ...userSpots]
+    const backendLabel = {
+      checking: 'Checking backend…',
+      connected: 'Backend connected',
+      unavailable: 'Backend unavailable',
+    }[backendStatus]
+
+    return (
     <div aria-label="Interactive New Zealand surf map">
+      <div data-testid="map-toolbar">
+        <div role="status">{backendLabel}</div>
+      </div>
       Map test surface with {spots.length} markers
+      <span data-testid="map-marker-count">{spots.length}</span>
+      <span data-testid="show-results-request">{showResultsRequest}</span>
       {spots.map((spot) => (
         <span data-testid="map-marker" key={spot.id}>
           {spot.name}
@@ -117,7 +136,8 @@ vi.mock('./features/map/SurfMap', () => ({
       )}
       {pendingLocation === null ? '' : ' pending private marker'}
     </div>
-  ),
+    )
+  },
 }))
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -174,6 +194,14 @@ function renderApp() {
   )
 }
 
+type TestUser = ReturnType<typeof userEvent.setup>
+type SidebarTabName = 'Known Spots' | 'Starred' | 'My Spots'
+
+async function openSidebarTab(user: TestUser, name: SidebarTabName) {
+  await user.click(await screen.findByRole('tab', { name }))
+  return screen.getByRole('tabpanel', { name })
+}
+
 describe('App', () => {
   beforeEach(() => {
     mockSuccessfulApi()
@@ -189,12 +217,174 @@ describe('App', () => {
     renderApp()
 
     expect(await screen.findByText('Map test surface with 10 markers')).toBeInTheDocument()
-    const knownSpots = screen.getByRole('region', { name: 'Known Spots' })
+    const knownSpots = screen.getByRole('tabpanel', { name: 'Known Spots' })
     expect(within(knownSpots).getByRole('button', { name: /^Manu Bay/ })).toBeInTheDocument()
     expect(within(knownSpots).getByRole('button', { name: /^New Brighton/ })).toBeInTheDocument()
     expect(within(knownSpots).getAllByRole('listitem')).toHaveLength(10)
     expect(screen.getAllByTestId('map-marker')).toHaveLength(10)
-    expect(await screen.findByText('Backend connected')).toBeInTheDocument()
+    expect(
+      within(screen.getByTestId('map-toolbar')).getByText('Backend connected'),
+    ).toBeInTheDocument()
+  })
+
+  it('defaults to Known Spots and mounts only the active tab panel', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await screen.findByText('Map test surface with 10 markers')
+
+    const tabList = screen.getByRole('tablist', { name: 'Surf spot lists' })
+    const knownTab = within(tabList).getByRole('tab', { name: 'Known Spots' })
+    const starredTab = within(tabList).getByRole('tab', { name: 'Starred' })
+    const mySpotsTab = within(tabList).getByRole('tab', { name: 'My Spots' })
+
+    expect(knownTab).toHaveAttribute('aria-selected', 'true')
+    expect(starredTab).toHaveAttribute('aria-selected', 'false')
+    expect(mySpotsTab).toHaveAttribute('aria-selected', 'false')
+    expect(screen.getByRole('tabpanel', { name: 'Known Spots' })).toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'Starred' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'My Spots' })).not.toBeInTheDocument()
+
+    await user.click(starredTab)
+
+    expect(starredTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Starred' })).toBeInTheDocument()
+    expect(screen.queryByRole('tabpanel', { name: 'Known Spots' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+
+    await openSidebarTab(user, 'My Spots')
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('supports arrow, Home, and End keyboard navigation between tabs', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await screen.findByText('Map test surface with 10 markers')
+
+    const knownTab = screen.getByRole('tab', { name: 'Known Spots' })
+    knownTab.focus()
+    await user.keyboard('{ArrowRight}')
+
+    const starredTab = screen.getByRole('tab', { name: 'Starred' })
+    await vi.waitFor(() => expect(starredTab).toHaveFocus())
+    expect(starredTab).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Starred' })).toBeInTheDocument()
+
+    await user.keyboard('{End}')
+    const mySpotsTab = screen.getByRole('tab', { name: 'My Spots' })
+    await vi.waitFor(() => expect(mySpotsTab).toHaveFocus())
+    expect(mySpotsTab).toHaveAttribute('aria-selected', 'true')
+
+    await user.keyboard('{Home}')
+    await vi.waitFor(() => expect(knownTab).toHaveFocus())
+    expect(knownTab).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('preserves Known Spots filters while switching tabs', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const searchInput = await screen.findByRole('searchbox', {
+      name: 'Search known surf spots',
+    })
+    const regionSelect = screen.getByRole('combobox', {
+      name: 'Filter known spots by region',
+    })
+
+    await user.type(searchInput, 'Piha')
+    await user.selectOptions(regionSelect, 'auckland')
+    expect(screen.getByText('1 matching')).toBeInTheDocument()
+
+    await openSidebarTab(user, 'Starred')
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+
+    await openSidebarTab(user, 'Known Spots')
+    expect(screen.getByRole('searchbox', {
+      name: 'Search known surf spots',
+    })).toHaveValue('Piha')
+    expect(screen.getByRole('combobox', {
+      name: 'Filter known spots by region',
+    })).toHaveValue('auckland')
+    expect(screen.getByText('1 matching')).toBeInTheDocument()
+  })
+
+  it('bounds the sidebar and gives only each active list vertical scroll ownership', async () => {
+    const user = userEvent.setup()
+    const manySpots = Array.from({ length: 105 }, (_, index) => ({
+      id: index + 1,
+      slug: `known-spot-${index + 1}`,
+      name: `Known Spot ${index + 1}`,
+      region: 'Test Region',
+      latitude: -41.2,
+      longitude: 172.5,
+      spotType: 'KNOWN',
+      visibility: 'PUBLIC',
+    }))
+    mockSuccessfulApi(manySpots)
+    renderApp()
+    await screen.findByText('Map test surface with 105 markers')
+
+    const sidebar = screen.getByRole('complementary')
+    const header = sidebar.querySelector('header')
+    if (header === null) {
+      throw new Error('Expected the sidebar header to render')
+    }
+    const tabList = screen.getByRole('tablist', { name: 'Surf spot lists' })
+    const toolbar = screen.getByTestId('known-spots-toolbar')
+    const knownScroll = screen.getByTestId('known-spots-scroll')
+
+    expect(sidebar).toHaveClass(
+      'h-dvh',
+      'min-h-0',
+      'overflow-hidden',
+      'z-[60]',
+    )
+    expect(tabList).toHaveClass('shrink-0', 'grid-cols-3')
+    expect(knownScroll).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'overflow-x-hidden',
+      'overflow-y-auto',
+      'overscroll-contain',
+    )
+    expect(knownScroll).not.toHaveClass('max-h-72')
+    expect(knownScroll).not.toContainElement(header)
+    expect(knownScroll).not.toContainElement(tabList)
+    expect(knownScroll).not.toContainElement(toolbar)
+    expect(
+      within(knownScroll).getByRole('button', { name: /^Known Spot 105/ }),
+    ).toBeInTheDocument()
+
+    await openSidebarTab(user, 'Starred')
+    expect(screen.getByTestId('starred-spots-scroll')).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'overflow-x-hidden',
+      'overflow-y-auto',
+    )
+    expect(screen.queryByTestId('known-spots-scroll')).not.toBeInTheDocument()
+
+    const mySpots = await openSidebarTab(user, 'My Spots')
+    const mySpotsScroll = screen.getByTestId('my-spots-scroll')
+    const createButton = within(mySpots).getByRole('button', {
+      name: 'Create private spot',
+    })
+    const createFooter = createButton.closest('footer')
+
+    expect(mySpotsScroll).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'overflow-x-hidden',
+      'overflow-y-auto',
+    )
+    expect(mySpotsScroll).not.toContainElement(createButton)
+    expect(createFooter).not.toBeNull()
+    expect(createFooter?.className).toContain('safe-area-inset-bottom')
+
+    await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
+    expect(
+      screen.getByRole('button', { name: 'Open surf spots sidebar' }),
+    ).toHaveClass('z-[60]')
   })
 
   it('shows a loading state while spots are pending', () => {
@@ -256,20 +446,130 @@ describe('App', () => {
     const user = userEvent.setup()
     renderApp()
     const searchInput = await screen.findByRole('searchbox', {
-      name: 'Search surf spots',
+      name: 'Search known surf spots',
     })
 
     await user.type(searchInput, 'Otago')
 
-    const knownSpots = screen.getByRole('region', { name: 'Known Spots' })
+    const knownSpots = screen.getByRole('tabpanel', { name: 'Known Spots' })
     expect(within(knownSpots).getByRole('button', { name: /^St Clair/ })).toBeInTheDocument()
     expect(within(knownSpots).queryByRole('button', { name: /^Piha/ })).not.toBeInTheDocument()
+  })
+
+  it('combines dynamic region and text filters, reports counts, and clears them', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.mocked(globalThis.fetch)
+    renderApp()
+    const searchInput = await screen.findByRole('searchbox', {
+      name: 'Search known surf spots',
+    })
+    const regionSelect = screen.getByRole('combobox', {
+      name: 'Filter known spots by region',
+    })
+
+    await screen.findByText('10 matching')
+
+    expect(
+      within(regionSelect).getAllByRole('option').map((option) => option.textContent),
+    ).toEqual([
+      'All regions',
+      'Auckland',
+      'Bay of Plenty',
+      'Canterbury',
+      'Coromandel',
+      'Otago',
+      'Tairāwhiti',
+      'Waikato',
+      'Wellington',
+    ])
+
+    await user.selectOptions(regionSelect, 'auckland')
+    expect(screen.getByText('2 matching')).toBeInTheDocument()
+    expect(screen.getByText('Map test surface with 2 markers')).toBeInTheDocument()
+
+    await user.type(searchInput, '  PI  ')
+    expect(screen.getByText('1 matching')).toBeInTheDocument()
+    const knownSpots = screen.getByRole('tabpanel', { name: 'Known Spots' })
+    expect(within(knownSpots).getByRole('button', { name: /^Piha/ })).toBeInTheDocument()
+    expect(within(knownSpots).queryByRole('button', { name: /^Muriwai/ })).not.toBeInTheDocument()
+
+    expect(
+      fetchMock.mock.calls.filter(([input]) =>
+        String(input).endsWith('/api/spots'),
+      ),
+    ).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Clear all spot filters' }))
+    expect(searchInput).toHaveValue('')
+    expect(regionSelect).toHaveValue('')
+    expect(screen.getByText('10 matching')).toBeInTheDocument()
+    expect(screen.getByText('Map test surface with 10 markers')).toBeInTheDocument()
+  })
+
+  it('shows a filter empty state and supports Escape and keyboard selection', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const searchInput = await screen.findByRole('searchbox', {
+      name: 'Search known surf spots',
+    })
+
+    await user.type(searchInput, 'no such surf spot')
+    expect(screen.getByText('0 matching')).toBeInTheDocument()
+    expect(screen.getByText('No known spots match these filters.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show results on map' })).toBeDisabled()
+
+    await user.type(searchInput, '{Escape}')
+    expect(searchInput).toHaveValue('')
+    await user.type(searchInput, 'Whangamatā{Enter}')
+
+    expect(
+      screen.getByRole('complementary', {
+        name: 'Whangamatā surf spot details',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('clears a selected known spot when filters hide it', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const knownSpots = await screen.findByRole('tabpanel', { name: 'Known Spots' })
+
+    await user.click(
+      await within(knownSpots).findByRole('button', { name: /^Manu Bay/ }),
+    )
+    expect(
+      screen.getByRole('complementary', { name: 'Manu Bay surf spot details' }),
+    ).toBeInTheDocument()
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter known spots by region' }),
+      'auckland',
+    )
+
+    expect(
+      screen.queryByRole('complementary', { name: 'Manu Bay surf spot details' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByText(/centred on Manu Bay/)).not.toBeInTheDocument()
+  })
+
+  it('requests map reframing only when Show results is activated', async () => {
+    const user = userEvent.setup()
+    renderApp()
+    const searchInput = await screen.findByRole('searchbox', {
+      name: 'Search known surf spots',
+    })
+
+    await user.type(searchInput, 'Wainui')
+    expect(screen.getByTestId('show-results-request')).toHaveTextContent('0')
+
+    await user.click(screen.getByRole('button', { name: 'Show results on map' }))
+    expect(screen.getByTestId('show-results-request')).toHaveTextContent('1')
   })
 
   it('selects an API spot and preserves details and map movement contracts', async () => {
     const user = userEvent.setup()
     renderApp()
-    const knownSpots = await screen.findByRole('region', { name: 'Known Spots' })
+    const knownSpots = await screen.findByRole('tabpanel', { name: 'Known Spots' })
 
     await user.click(
       await within(knownSpots).findByRole('button', { name: /^Manu Bay/ }),
@@ -303,7 +603,7 @@ describe('App', () => {
     }
     mockSuccessfulApi([importedSpot])
     renderApp()
-    const knownSpots = await screen.findByRole('region', {
+    const knownSpots = await screen.findByRole('tabpanel', {
       name: 'Known Spots',
     })
 
@@ -323,20 +623,20 @@ describe('App', () => {
   it('stars and restores spots using API IDs', async () => {
     const user = userEvent.setup()
     renderApp()
-    const knownSpots = await screen.findByRole('region', { name: 'Known Spots' })
+    const knownSpots = await screen.findByRole('tabpanel', { name: 'Known Spots' })
 
     await user.click(
       await within(knownSpots).findByRole('button', { name: 'Star Piha' }),
     )
 
     expect(localStorage.getItem('breakline-nz:starred-spots')).toBe('[3]')
-    const starred = screen.getByRole('region', { name: 'Starred' })
+    const starred = await openSidebarTab(user, 'Starred')
     expect(within(starred).getByRole('button', { name: /^Piha/ })).toBeInTheDocument()
 
     cleanup()
     renderApp()
 
-    const restored = await screen.findByRole('region', { name: 'Starred' })
+    const restored = await openSidebarTab(user, 'Starred')
     expect(
       await within(restored).findByRole('button', { name: /^Piha/ }),
     ).toBeInTheDocument()
@@ -352,7 +652,7 @@ describe('App', () => {
     }
     mockSuccessfulApi([unconfiguredSpot])
     renderApp()
-    const knownSpots = await screen.findByRole('region', { name: 'Known Spots' })
+    const knownSpots = await screen.findByRole('tabpanel', { name: 'Known Spots' })
 
     await user.click(
       await within(knownSpots).findByRole('button', { name: /^New API Spot/ }),
@@ -372,10 +672,15 @@ describe('App', () => {
 
     renderApp()
 
-    expect(await screen.findByText('Backend unavailable')).toBeInTheDocument()
+    expect(
+      await within(screen.getByTestId('map-toolbar')).findByText(
+        'Backend unavailable',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('uses authenticated server favourites in the Starred section', async () => {
+    const user = userEvent.setup()
     localStorage.setItem('breakline-nz:access-token', 'signed-token')
     vi.mocked(globalThis.fetch).mockImplementation((input) => {
       const url = String(input)
@@ -401,7 +706,7 @@ describe('App', () => {
     renderApp()
 
     expect(await screen.findByText('Hunter')).toBeInTheDocument()
-    const starred = screen.getByRole('region', { name: 'Starred' })
+    const starred = await openSidebarTab(user, 'Starred')
     expect(
       await within(starred).findByRole('button', { name: /^Piha/ }),
     ).toBeInTheDocument()
@@ -485,7 +790,7 @@ describe('App', () => {
     })
 
     renderApp()
-    const knownSpots = await screen.findByRole('region', { name: 'Known Spots' })
+    const knownSpots = await screen.findByRole('tabpanel', { name: 'Known Spots' })
     await screen.findByText('Hunter')
     await user.click(
       await within(knownSpots).findByRole('button', { name: 'Star Piha' }),
@@ -503,10 +808,12 @@ describe('App', () => {
     renderApp()
 
     expect(
-      screen.queryByRole('region', { name: 'My Spots' }),
+      screen.queryByRole('tabpanel', { name: 'My Spots' }),
     ).not.toBeInTheDocument()
+    const mySpots = await openSidebarTab(user, 'My Spots')
+    expect(within(mySpots).getByText(/Sign in to create/)).toBeInTheDocument()
     await user.click(
-      await screen.findByRole('button', { name: 'Add private spot' }),
+      within(mySpots).getByRole('button', { name: 'Create private spot' }),
     )
 
     expect(
@@ -518,6 +825,7 @@ describe('App', () => {
   })
 
   it('loads private spots only for the authenticated user without favourite controls', async () => {
+    const user = userEvent.setup()
     localStorage.setItem('breakline-nz:access-token', 'signed-token')
     vi.mocked(globalThis.fetch).mockImplementation((input) => {
       const url = String(input)
@@ -545,7 +853,7 @@ describe('App', () => {
 
     renderApp()
 
-    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+    const mySpots = await openSidebarTab(user, 'My Spots')
     expect(
       await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
     ).toBeInTheDocument()
@@ -554,6 +862,110 @@ describe('App', () => {
       within(mySpots).queryByRole('button', { name: 'Star Secret Reef' }),
     ).not.toBeInTheDocument()
     expect(localStorage.getItem('breakline-nz:private-spots')).toBeNull()
+  })
+
+  it('keeps the final owned private spot inside the list above its fixed footer', async () => {
+    const user = userEvent.setup()
+    const privateSpots = Array.from({ length: 30 }, (_, index) => ({
+      ...PRIVATE_SPOT,
+      id: 100 + index,
+      slug: `private-spot-${index + 1}`,
+      name: `Private Spot ${index + 1}`,
+    }))
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse(privateSpots))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+    const mySpots = await openSidebarTab(user, 'My Spots')
+    const mySpotsScroll = screen.getByTestId('my-spots-scroll')
+    const createButton = within(mySpots).getByRole('button', {
+      name: 'Create private spot',
+    })
+
+    expect(
+      await within(mySpotsScroll).findByRole('button', {
+        name: /Private Spot 30/,
+      }),
+    ).toBeInTheDocument()
+    expect(within(mySpotsScroll).getAllByRole('listitem')).toHaveLength(30)
+    expect(mySpotsScroll).not.toContainElement(createButton)
+    expect(createButton.closest('footer')).not.toBeNull()
+  })
+
+  it('keeps private markers and selection when public region filters change', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('breakline-nz:access-token', 'signed-token')
+    vi.mocked(globalThis.fetch).mockImplementation((input) => {
+      const url = String(input)
+
+      if (url.endsWith('/api/auth/me')) {
+        return Promise.resolve(
+          jsonResponse({
+            id: 11,
+            email: 'surfer@example.com',
+            displayName: 'Hunter',
+          }),
+        )
+      }
+      if (url.endsWith('/api/users/me/spots')) {
+        return Promise.resolve(jsonResponse([PRIVATE_SPOT]))
+      }
+      if (url.endsWith('/api/users/me/favourites')) {
+        return Promise.resolve(jsonResponse([]))
+      }
+      if (url.endsWith('/api/users/me/spots/31/forecast')) {
+        return Promise.resolve(jsonResponse(forecastResponse(31, 'Secret Reef')))
+      }
+      if (url.endsWith('/api/spots')) {
+        return Promise.resolve(jsonResponse(API_SPOTS))
+      }
+      return Promise.resolve(healthResponse())
+    })
+
+    renderApp()
+    const mySpots = await openSidebarTab(user, 'My Spots')
+    await user.click(
+      await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
+    )
+    await openSidebarTab(user, 'Known Spots')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Filter known spots by region' }),
+      'auckland',
+    )
+
+    expect(
+      screen.getByRole('complementary', {
+        name: 'Secret Reef surf spot details',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/centred on Secret Reef/)).toBeInTheDocument()
+    expect(screen.getByTestId('map-marker-count')).toHaveTextContent('3')
+    const reopenedMySpots = await openSidebarTab(user, 'My Spots')
+    expect(
+      within(reopenedMySpots).getByRole('button', { name: /Secret Reef/ }),
+    ).toHaveAttribute('aria-current', 'true')
   })
 
   it('validates the create form before sending a private spot request', async () => {
@@ -586,7 +998,8 @@ describe('App', () => {
     renderApp()
     await screen.findByText('Hunter')
 
-    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await openSidebarTab(user, 'My Spots')
+    await user.click(screen.getByRole('button', { name: 'Create private spot' }))
     await user.click(
       screen.getByRole('button', { name: 'Choose test map location' }),
     )
@@ -642,7 +1055,8 @@ describe('App', () => {
     renderApp()
     await screen.findByText('Hunter')
 
-    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await openSidebarTab(user, 'My Spots')
+    await user.click(screen.getByRole('button', { name: 'Create private spot' }))
     await user.click(
       screen.getByRole('button', { name: 'Choose test map location' }),
     )
@@ -708,7 +1122,8 @@ describe('App', () => {
     renderApp()
     await screen.findByText('Hunter')
 
-    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await openSidebarTab(user, 'My Spots')
+    await user.click(screen.getByRole('button', { name: 'Create private spot' }))
     await user.click(
       screen.getByRole('button', { name: 'Choose test map location' }),
     )
@@ -766,7 +1181,7 @@ describe('App', () => {
       return Promise.resolve(healthResponse())
     })
     renderApp()
-    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+    const mySpots = await openSidebarTab(user, 'My Spots')
 
     await user.click(
       await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
@@ -854,7 +1269,7 @@ describe('App', () => {
       return Promise.resolve(healthResponse())
     })
     renderApp()
-    const mySpots = await screen.findByRole('region', { name: 'My Spots' })
+    const mySpots = await openSidebarTab(user, 'My Spots')
     await user.click(
       await within(mySpots).findByRole('button', { name: /Secret Reef/ }),
     )
@@ -902,7 +1317,8 @@ describe('App', () => {
     renderApp()
     await screen.findByText('Map test surface with 11 markers')
 
-    await user.click(screen.getByRole('button', { name: 'Add private spot' }))
+    await openSidebarTab(user, 'My Spots')
+    await user.click(screen.getByRole('button', { name: 'Create private spot' }))
     expect(
       screen.getByRole('button', { name: 'Choose test map location' }),
     ).toBeInTheDocument()
@@ -913,7 +1329,14 @@ describe('App', () => {
       screen.queryByRole('button', { name: 'Choose test map location' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('region', { name: 'My Spots' }),
+      screen.queryByRole('tabpanel', { name: 'My Spots' }),
     ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', {
+      name: 'Open surf spots sidebar',
+    }))
+    const loggedOutMySpots = await openSidebarTab(user, 'My Spots')
+    expect(loggedOutMySpots).toHaveTextContent(
+      'Sign in to create and manage your private surf spots.',
+    )
   })
 })
